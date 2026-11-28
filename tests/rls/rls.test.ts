@@ -18,11 +18,14 @@ const ADMIN = '11111111-1111-1111-1111-111111111111';
 const TEST_UIDS = [ACTEUR_A, ACTEUR_B, MEMBRE, EDITEUR, ADMIN];
 
 const FICHE_A = '77777777-7777-7777-7777-777777777777';
+const FICHE_B = '77777777-7777-7777-7777-777777777778';
+const CATEGORIE_TEST = '10000000-0000-4000-8000-000000000001';
 const ANNONCE_A = '88888888-8888-8888-8888-888888888888';
 const ANNONCE_PUBLIC = '99999999-9999-9999-9999-999999999999';
 const EVENT_A = 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
 const EVENT_B = 'aaaaaaa2-aaaa-aaaa-aaaa-aaaaaaaaaaa2';
 const ANNONCES_TEST = [ANNONCE_A, ANNONCE_PUBLIC];
+const FICHES_TEST = [FICHE_A, FICHE_B];
 const EVENTS_TEST = [EVENT_A, EVENT_B];
 const LIKE_A = 'bbbbbbb1-bbbb-bbbb-bbbb-bbbbbbbbbbb1';
 const LIKE_MEMBRE = 'bbbbbbb2-bbbb-bbbb-bbbb-bbbbbbbbbbb2';
@@ -78,8 +81,19 @@ async function cleanupTestData(client: Client): Promise<void> {
     EVENTS_TEST,
   ]);
   await client.query(`delete from public.events where id = any($1::uuid[])`, [EVENTS_TEST]);
-  await client.query(`delete from public.annonces where id = any($1::uuid[])`, [ANNONCES_TEST]);
-  await client.query(`delete from public.acteurs_culturels where id = $1::uuid`, [FICHE_A]);
+  await client.query(
+    `delete from public.annonces
+      where id = any($1::uuid[]) or acteur_id = any($2::uuid[])`,
+    [ANNONCES_TEST, FICHES_TEST],
+  );
+  await client.query(`delete from public.acteurs_culturels where id = any($1::uuid[])`, [
+    FICHES_TEST,
+  ]);
+  await client.query(
+    `delete from public.auth_rate_limits
+      where key = any(array(select 'annonce:' || md5(u::text) from unnest($1::uuid[]) u))`,
+    [TEST_UIDS],
+  );
   await client.query(`delete from auth.users where id = any($1::uuid[])`, [TEST_UIDS]);
 }
 
@@ -121,17 +135,27 @@ describe('RLS — matrice anonyme / membre / acteur A / acteur B / éditeur / ad
     );
 
     await client.query(
-      `insert into public.annonces (id, acteur_id, titre, contenu, langue, format, origine, statut, published_at)
-       values ($1, $2, 'Concert Test', 'Contenu fictif de test.', 'pt', 'evenement', 'acteur', 'en_attente', null)
+      `insert into public.acteurs_culturels (id, user_id, statut_fiche, nom, type, ville, verified)
+       values ($1, $2, 'revendiquee', 'Acteur Test B', 'artiste', 'Luanda', false)
        on conflict (id) do nothing`,
-      [ANNONCE_A, FICHE_A],
+      [FICHE_B, ACTEUR_B],
+    );
+
+    // Format conforme aux contraintes P4.2 ; `statut` reste inchangé.
+    await client.query(
+      `insert into public.annonces (id, acteur_id, titre, contenu, langue, format, origine, statut, published_at, slug, categorie_id, donnees)
+       values ($1, $2, 'Concert Test', 'Contenu fictif de test.', 'pt', 'actualite', 'acteur', 'en_attente', null,
+               'annonce-rls-a', $3, '{"date":"2027-01-15"}'::jsonb)
+       on conflict (id) do nothing`,
+      [ANNONCE_A, FICHE_A, CATEGORIE_TEST],
     );
 
     await client.query(
-      `insert into public.annonces (id, acteur_id, titre, contenu, langue, format, origine, statut, published_at)
-       values ($1, $2, 'Annonce Publique Test', 'Contenu fictif de test.', 'pt', 'actualite', 'acteur', 'valide', now())
+      `insert into public.annonces (id, acteur_id, titre, contenu, langue, format, origine, statut, published_at, slug, categorie_id, donnees)
+       values ($1, $2, 'Annonce Publique Test', 'Contenu fictif de test.', 'pt', 'actualite', 'acteur', 'valide', now(),
+               'annonce-rls-publique', $3, '{"date":"2027-01-16"}'::jsonb)
        on conflict (id) do nothing`,
-      [ANNONCE_PUBLIC, FICHE_A],
+      [ANNONCE_PUBLIC, FICHE_A, CATEGORIE_TEST],
     );
 
     await client.query(
@@ -186,15 +210,258 @@ describe('RLS — matrice anonyme / membre / acteur A / acteur B / éditeur / ad
     expect(await countAnnonce(ANNONCE_A)).toBe(1);
   });
 
-  it('création : un membre ne peut pas créer d’annonce pour une fiche d’acteur', async () => {
+  it('création directe : membre, acteur et éditeur sont refusés (aucune policy INSERT)', async () => {
+    const insert = `insert into public.annonces
+      (id, acteur_id, titre, contenu, langue, format, origine, statut, slug, categorie_id, donnees)
+      values ($1, $2, 'Interdite', 'Contenu fictif de test.', 'pt', 'actualite', 'acteur', 'valide',
+              'insertion-interdite', $3, '{"date":"2027-01-17"}'::jsonb)`;
+    for (const [uid, label] of [
+      [MEMBRE, 'membre'],
+      [ACTEUR_A, 'acteur propriétaire'],
+      [EDITEUR, 'éditeur'],
+    ] as const) {
+      await setJwtUser(client, uid);
+      await expect(
+        client.query(insert, [`ddddddd1-dddd-dddd-dddd-ddddddddddd1`, FICHE_A, CATEGORIE_TEST]),
+        `${label} ne peut pas insérer directement`,
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+  });
+
+  it('RPC : un acteur revendiqué crée une annonce en attente, sans champ forgé', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    const cree = await client.query(
+      `select public.create_annonce(
+         'actualite'::text, 'pt'::text, 'Annonce RPC Test'::text,
+         'Contenu fictif de test.'::text, '{"date":"2027-02-10"}'::jsonb,
+         $1::uuid, null::text, null::text
+       ) as id`,
+      [CATEGORIE_TEST],
+    );
+    expect(cree.rowCount).toBe(1);
+    const row = await client.query(
+      `select acteur_id, origine, statut, slug, published_at, updated_at, format, langue
+         from public.annonces where id = $1`,
+      [cree.rows[0].id],
+    );
+    expect(row.rows[0]).toMatchObject({
+      acteur_id: FICHE_B,
+      origine: 'acteur',
+      statut: 'en_attente',
+      format: 'actualite',
+      langue: 'pt',
+    });
+    expect(row.rows[0].slug).toMatch(/^annonce-rpc-test-[0-9a-f]{10}$/);
+    expect(row.rows[0].published_at).toBeNull();
+    expect(row.rows[0].updated_at).not.toBeNull();
+  });
+
+  it('RPC : les six formats sont créables avec des données conformes', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    const cas: readonly (readonly [string, string, string, readonly unknown[]])[] = [
+      ['actualite', 'Contenu.', '{"date":"2027-03-01"}', [CATEGORIE_TEST, null, null]],
+      ['annonce_officielle', 'Contenu.', '{"date":"2027-03-02"}', [null, null, null]],
+      [
+        'sortie_musicale',
+        '',
+        '{"date_sortie":"2027-03-03"}',
+        [null, null, 'https://open.spotify.com/track/1234567890'],
+      ],
+      [
+        'video',
+        '',
+        '{"description_courte":"Description."}',
+        [null, 'https://www.youtube.com/watch?v=abcdefghijk', null],
+      ],
+      [
+        'film',
+        '',
+        '{"realisateur":"Realisateur.","date_sortie":"2027-03-04","lieu_projection":"Salle."}',
+        [null, null, null],
+      ],
+      [
+        'exposition',
+        '',
+        '{"lieu":"Galeria.","date_debut":"2027-03-05","date_fin":"2027-03-06","description":"Description."}',
+        [null, null, null],
+      ],
+    ];
+    for (const [format, contenu, donnees, params] of cas) {
+      const cree = await client.query(
+        `select public.create_annonce($1::text, 'pt'::text, $2::text, $3::text, $4::jsonb, $5::uuid, $6::text, $7::text) as id`,
+        [format, `Annonce ${format}`, contenu, donnees, ...params],
+      );
+      expect(cree.rowCount, format).toBe(1);
+      const row = await client.query(
+        `select format, statut, acteur_id, origine, published_at
+           from public.annonces where id = $1`,
+        [cree.rows[0].id],
+      );
+      expect(row.rows[0], format).toMatchObject({
+        format,
+        statut: 'en_attente',
+        acteur_id: FICHE_B,
+        origine: 'acteur',
+        published_at: null,
+      });
+    }
+  });
+
+  it('RPC : les champs par format manquants sont rejetés par la contrainte SQL', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    const incomplets: readonly (readonly [string, string, readonly unknown[]])[] = [
+      // Contenu non vide : le refus doit venir de la clé JSON manquante,
+      // pas d'une autre contrainte (régression de la logique à trois valeurs).
+      ['film', '{"realisateur":"Realisateur."}', [null, null, null]],
+      [
+        'exposition',
+        '{"lieu":"Galeria.","date_debut":"2027-03-08","date_fin":"2027-03-07","description":"Description."}',
+        [null, null, null],
+      ],
+      ['actualite', '{}', [CATEGORIE_TEST, null, null]],
+    ];
+    for (const [format, donnees, params] of incomplets) {
+      await expect(
+        client.query(
+          `select public.create_annonce($1::text, 'pt'::text, $2::text, 'Contenu.', $3::jsonb, $4::uuid, $5::text, $6::text)`,
+          [format, `Incomplet ${format}`, donnees, ...params],
+        ),
+        `${format} incomplet devrait être refusé par le CHECK`,
+      ).rejects.toMatchObject({ code: '23514' });
+    }
+  });
+
+  it('RPC : les formats interdits, langues et champs invalides sont refusés', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    const appels: [string, unknown[], string][] = [
+      [
+        `select public.create_annonce('evenement', 'pt', 'Interdite', 'Contenu.', '{"date":"2027-02-11"}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
+        '23514',
+      ],
+      [
+        `select public.create_annonce('actualite', 'es', 'Langue invalide', 'Contenu.', '{"date":"2027-02-11"}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
+        '23514',
+      ],
+      [
+        `select public.create_annonce('actualite', 'pt', 'Donnees vides', 'Contenu.', '{}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
+        '23514',
+      ],
+      [
+        `select public.create_annonce('video', 'pt', 'Lien libre', 'Contenu.', '{"description_courte":"Desc."}'::jsonb, null, 'https://evil.example/v', null)`,
+        [],
+        '23514',
+      ],
+      [
+        `select public.create_annonce('actualite', 'pt', '', 'Contenu.', '{"date":"2027-02-11"}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
+        '23514',
+      ],
+    ];
+    for (const [sql, params, code] of appels) {
+      await expect(client.query(sql, params)).rejects.toMatchObject({ code });
+    }
+  });
+
+  it('RPC : un membre et une fiche non revendiquée ne peuvent pas créer', async () => {
     await setJwtUser(client, MEMBRE);
     await expect(
       client.query(
-        `insert into public.annonces (id, acteur_id, titre, contenu, langue, format, origine, statut)
-         values ($1, $2, 'Interdite', 'Contenu fictif de test.', 'pt', 'evenement', 'acteur', 'en_attente')`,
-        ['ddddddd1-dddd-dddd-dddd-ddddddddddd1', FICHE_A],
+        `select public.create_annonce('actualite', 'pt', 'Sans fiche', 'Contenu.', '{"date":"2027-02-12"}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await setJwtUser(client, ACTEUR_A);
+    await expect(
+      client.query(
+        `select public.create_annonce('actualite', 'pt', 'Fiche equipe', 'Contenu.', '{"date":"2027-02-12"}'::jsonb, $1, null, null)`,
+        [CATEGORIE_TEST],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('limitation : la RPC refuse la 21ᵉ création de la fenêtre', async () => {
+    // Fenêtre isolée : `authenticated` est refusé en DELETE sur auth_rate_limits
+    // (politique B6) ; la purge doit donc tourner avec le rôle de connexion.
+    await resetRlsSession(client);
+    await client.query(
+      `delete from public.auth_rate_limits where key = 'annonce:' || pg_catalog.md5($1::text)`,
+      [MEMBRE],
+    );
+    await setJwtUser(client, MEMBRE);
+    for (let i = 0; i < 20; i++) {
+      const ok = await client.query(`select public.cultura_annonce_rate_limit($1) as ok`, [MEMBRE]);
+      expect(ok.rows[0].ok).toBe(true);
+    }
+    const refus = await client.query(`select public.cultura_annonce_rate_limit($1) as ok`, [
+      MEMBRE,
+    ]);
+    expect(refus.rows[0].ok).toBe(false);
+  });
+
+  it('limitation : la 21ᵉ création est refusée par la RPC elle-même', async () => {
+    // Fenêtre isolée : `authenticated` est refusé en DELETE sur auth_rate_limits
+    // (politique B6) ; la purge doit donc tourner avec le rôle de connexion.
+    await resetRlsSession(client);
+    await client.query(
+      `delete from public.auth_rate_limits where key = 'annonce:' || pg_catalog.md5($1::text)`,
+      [ACTEUR_B],
+    );
+    await setJwtUser(client, ACTEUR_B);
+    for (let i = 0; i < 20; i++) {
+      const cree = await client.query(
+        `select public.create_annonce('actualite'::text, 'pt'::text, $1::text, 'Contenu.',
+           '{"date":"2027-03-10"}'::jsonb, $2::uuid, null::text, null::text) as id`,
+        [`Limitation ${i}`, CATEGORIE_TEST],
+      );
+      expect(cree.rowCount, `création ${i + 1}`).toBe(1);
+    }
+    await expect(
+      client.query(
+        `select public.create_annonce('actualite'::text, 'pt'::text, 'Vingt et unième'::text,
+           'Contenu.', '{"date":"2027-03-10"}'::jsonb, $1::uuid, null::text, null::text)`,
+        [CATEGORIE_TEST],
+      ),
+      'la 21ᵉ création doit être refusée par la RPC',
+    ).rejects.toMatchObject({ code: '42501', message: expect.stringContaining('Limite') });
+  });
+
+  it('UPDATE : les champs dérivés sont protégés, updated_at est rafraîchi', async () => {
+    await setJwtUser(client, ACTEUR_A);
+    const avant = await client.query(`select updated_at from public.annonces where id = $1`, [
+      ANNONCE_A,
+    ]);
+    const proteges: [string, string][] = [
+      ['statut', `'valide'`],
+      ['origine', `'equipe'`],
+      ['acteur_id', `'${FICHE_B}'`],
+      ['slug', `'forge'`],
+      ['published_at', `now()`],
+      ['created_at', `now()`],
+      ['id', `'ddddddd2-dddd-dddd-dddd-ddddddddddd2'`],
+    ];
+    for (const [colonne, valeur] of proteges) {
+      await expect(
+        client.query(`update public.annonces set ${colonne} = ${valeur} where id = $1`, [
+          ANNONCE_A,
+        ]),
+        `${colonne} ne doit pas être modifiable`,
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    const apres = await client.query(
+      `update public.annonces set titre = 'Concert Test' where id = $1`,
+      [ANNONCE_A],
+    );
+    expect(apres.rowCount).toBe(1);
+    const horodatage = await client.query(`select updated_at from public.annonces where id = $1`, [
+      ANNONCE_A,
+    ]);
+    expect(horodatage.rows[0].updated_at.getTime()).toBeGreaterThan(
+      avant.rows[0].updated_at.getTime(),
+    );
   });
 
   it('création d’événement : acteur A réussit, acteur B est refusé sur la fiche de A', async () => {

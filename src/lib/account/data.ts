@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AuthError } from '@/lib/auth/errors';
@@ -236,11 +238,16 @@ export async function purgeAccountRateLimits(
   admin: AccountAdmin,
   profile: { readonly id: string; readonly email: string },
 ) {
+  // La garde-fou SQL `cultura_annonce_rate_limit` calcule la seconde clé en
+  // md5(uid) ; le HMAC TS protège la route web. Les deux fenêtres sont purgées.
+  const annonceDbKey = 'annonce:' + createHash('md5').update(profile.id).digest('hex');
   const keys = [
     ...EMAIL_SCOPES.map((scope) => rateLimitKey(scope, profile.email)),
     rateLimitKey('password', profile.id),
     rateLimitKey('accountExport', profile.id),
     rateLimitKey('accountDelete', profile.id),
+    rateLimitKey('annonce', profile.id),
+    annonceDbKey,
   ];
   const { error } = await admin.from('auth_rate_limits').delete().in('key', keys);
   if (error) throw new AuthError(400, 'auth.error.generic');

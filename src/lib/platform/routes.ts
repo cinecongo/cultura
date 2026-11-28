@@ -24,6 +24,7 @@ export type RouteName =
   | 'password'
   | 'account'
   | 'actorCreate'
+  | 'annonceCreate'
   | 'actorSpace'
   | 'adminSpace';
 
@@ -42,6 +43,7 @@ export type Route =
         | 'password'
         | 'account'
         | 'actorCreate'
+        | 'annonceCreate'
         | 'actorSpace'
         | 'adminSpace';
     }
@@ -67,6 +69,7 @@ const segments: Record<Locale, SegmentTable> = {
     password: 'alterarpalavrapasse',
     account: 'conta',
     actorCreate: 'criarfiche',
+    annonceCreate: 'criaranuncio',
     actorSpace: 'espacoagente',
     adminSpace: 'espacoadmin',
   },
@@ -85,6 +88,7 @@ const segments: Record<Locale, SegmentTable> = {
     password: 'modifiermotpasse',
     account: 'compte',
     actorCreate: 'creerfiche',
+    annonceCreate: 'creerannonce',
     actorSpace: 'espaceacteur',
     adminSpace: 'espaceadmin',
   },
@@ -103,6 +107,7 @@ const segments: Record<Locale, SegmentTable> = {
     password: 'changepassword',
     account: 'account',
     actorCreate: 'createprofile',
+    annonceCreate: 'createannouncement',
     actorSpace: 'actorspace',
     adminSpace: 'adminspace',
   },

@@ -1,4 +1,4 @@
-﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -1413,7 +1413,7 @@ export type Database = {
       };
       annonces: {
         Row: {
-          acteur_id: string | null;
+          acteur_id: string;
           categorie_id: string | null;
           contenu: string | null;
           created_at: string;
@@ -1429,11 +1429,12 @@ export type Database = {
           spotify_url: string | null;
           statut: string;
           titre: string;
+          updated_at: string;
           youtube_url: string | null;
         };
         ComputedFields: never;
         Insert: {
-          acteur_id?: string | null;
+          acteur_id: string;
           categorie_id?: string | null;
           contenu?: string | null;
           created_at?: string;
@@ -1449,10 +1450,11 @@ export type Database = {
           spotify_url?: string | null;
           statut?: string;
           titre: string;
+          updated_at?: string;
           youtube_url?: string | null;
         };
         Update: {
-          acteur_id?: string | null;
+          acteur_id?: string;
           categorie_id?: string | null;
           contenu?: string | null;
           created_at?: string;
@@ -1468,6 +1470,7 @@ export type Database = {
           spotify_url?: string | null;
           statut?: string;
           titre?: string;
+          updated_at?: string;
           youtube_url?: string | null;
         };
         Relationships: [
@@ -2201,7 +2204,21 @@ export type Database = {
         };
         Returns: string;
       };
+      create_annonce: {
+        Args: {
+          p_categorie_id?: string;
+          p_contenu: string;
+          p_donnees: Json;
+          p_format: string;
+          p_langue: string;
+          p_spotify_url?: string;
+          p_titre: string;
+          p_youtube_url?: string;
+        };
+        Returns: string;
+      };
       cultura_actor_rpc_owner: { Args: Record<PropertyKey, never>; Returns: unknown };
+      cultura_annonce_rate_limit: { Args: { p_uid?: string }; Returns: boolean };
       cultura_auth_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;

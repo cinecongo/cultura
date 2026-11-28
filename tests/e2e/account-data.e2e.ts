@@ -152,8 +152,12 @@ async function seedOwnedData(
       {
         id: annonceId,
         titre: 'Annonce suppression',
+        contenu: 'Annonce fictive de suppression.',
         acteur_id: ficheId,
         langue: 'fr',
+        format: 'annonce_officielle',
+        donnees: { date: '2027-03-01' },
+        slug: 'annonce-suppression-test',
         origine: 'acteur',
         statut: 'valide',
       },

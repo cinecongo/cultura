@@ -167,6 +167,36 @@ describe('création de fiche (P4.1)', () => {
   });
 });
 
+describe('création d’annonce culturelle (P4.2)', () => {
+  it('fournit une page web par langue sans handler mobile', () => {
+    const expected: Record<string, string> = {
+      pt: 'criaranuncio',
+      fr: 'creerannonce',
+      en: 'createannouncement',
+    };
+    for (const locale of locales) {
+      const segment = segmentsFor(locale).annonceCreate;
+      expect(segment, `${locale}.annonceCreate`).toBe(expected[locale]);
+      const file = join(
+        process.cwd(),
+        'src',
+        'app',
+        '(localized)',
+        '[locale]',
+        '(actor)',
+        segment,
+        'page.web.tsx',
+      );
+      expect(existsSync(file), `${locale}.annonceCreate → /${locale}/${segment}`).toBe(true);
+      expect(routePath(locale, { name: 'annonceCreate' })).toBe(`/${locale}/${segment}`);
+    }
+    const web = join(process.cwd(), 'src', 'app', 'api', 'annonces', 'route.web.ts');
+    const mobile = join(process.cwd(), 'src', 'app', 'api', 'annonces', 'route.mobile.ts');
+    expect(existsSync(web), 'api/annonces/route.web.ts').toBe(true);
+    expect(existsSync(mobile), 'api/annonces/route.mobile.ts').toBe(false);
+  });
+});
+
 describe('localeFromPath', () => {
   it('extrait la langue du premier segment', () => {
     expect(localeFromPath('/pt/hoje')).toBe('pt');
