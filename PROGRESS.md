@@ -1380,3 +1380,9 @@ Réserves :
 3. `HEAD` reste à `43623ed`, aligné `origin/main` ; les fichiers P4.2 ne sont pas commités, conformément à l'état attendu (Gate G4 non franchi).
 
 **[P4.2] DONE** — 2026-11-28 18:35:15 — **VALIDÉ** par le verifier indépendant (session `ses_ddccb746fffe7cjfYMZx1w6CuR`). Gate G4 reste ouvert (P4.3–P4.6 `TODO`).
+
+### Commit et push Git post-verdict (2026-11-28)
+
+- **Commit :** `git add -A` puis `git commit -m "feat: annonces culturelles par format (P4.2)"` → **`a62d3ac`**, 27 fichiers, 3146 insertions / 24 suppressions, **`COMMIT_EXIT=0`**. Hook pre-commit vert (ESLint 0 erreur, gitleaks « no leaks found » sur l'index). Seuls les fichiers du périmètre P4.2 ont été indexés, aucun `.env*`, aucune clé ni keystore.
+- **Push :** `git push origin main` → `43623ed..a62d3ac  main -> main`, **`PUSH_EXIT=0`**.
+- **État final :** `git status --short` vide ; `HEAD = origin/main = a62d3ac5d68e5eacbadfb866c0162e0c97b79e75`. Gate G4 reste ouvert ; P4.3–P4.6 et P5.7 intacts.
