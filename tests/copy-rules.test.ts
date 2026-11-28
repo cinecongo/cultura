@@ -250,3 +250,176 @@ describe('termes interdits', () => {
     expect(FORBIDDEN.some(({ pattern }) => pattern.test(mention))).toBe(false);
   });
 });
+
+/**
+ * Garde source des intégrations YouTube/Spotify (P4.4, ADR-012 §Vérification).
+ *
+ * Les gardes de bundles ne voient ni `iframe`, ni URL libre, ni `'use client'` :
+ * cette garde AST complète les garanties sans dépendre d'une page publique.
+ * Le contrôle d'autorité reste dans `src/lib/media/embed.ts` ; ici on prouve
+ * seulement que le HTML ne peut pas être assemblé ailleurs ou depuis l'URL.
+ */
+
+const sourceFiles = walk(SRC).filter((file) => /\.[jt]sx?$/.test(file));
+
+function isClientComponent(source: ts.SourceFile): boolean {
+  return source.statements.some(
+    (statement) =>
+      ts.isExpressionStatement(statement) &&
+      ts.isStringLiteral(statement.expression) &&
+      statement.expression.text === 'use client',
+  );
+}
+
+function importedModules(source: ts.SourceFile): string[] {
+  return source.statements
+    .filter(ts.isImportDeclaration)
+    .map((statement) => statement.moduleSpecifier)
+    .filter(ts.isStringLiteral)
+    .map((node) => node.text);
+}
+
+function iframeSrcAttributes(source: ts.SourceFile): ts.JsxAttribute[] {
+  const found: ts.JsxAttribute[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      node.tagName.text === 'iframe'
+    ) {
+      for (const attribute of node.attributes.properties) {
+        if (
+          ts.isJsxAttribute(attribute) &&
+          ts.isIdentifier(attribute.name) &&
+          attribute.name.text === 'src'
+        ) {
+          found.push(attribute);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+function dangerousHtml(source: ts.SourceFile): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === 'dangerouslySetInnerHTML'
+    ) {
+      found = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+function embedViolationsFor(source: ts.SourceFile, file: string): string[] {
+  const where = relative(ROOT, file);
+  const violations: string[] = [];
+
+  if (isClientComponent(source)) {
+    for (const moduleName of importedModules(source)) {
+      if (moduleName.includes('media/embed') || moduleName.includes('media/media-embed')) {
+        violations.push(`${where} : 'use client' importe ${moduleName}`);
+      }
+    }
+  }
+
+  if (dangerousHtml(source)) violations.push(`${where} : dangerouslySetInnerHTML`);
+
+  for (const attribute of iframeSrcAttributes(source)) {
+    if (!file.endsWith('media-embed.tsx')) {
+      violations.push(`${where} : iframe déclarée hors de media-embed.tsx`);
+      continue;
+    }
+
+    const initializer = attribute.initializer;
+    if (!initializer || !ts.isJsxExpression(initializer) || initializer.expression === undefined) {
+      violations.push(`${where} : src d'iframe non construit`);
+      continue;
+    }
+
+    const expression = initializer.expression;
+    if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
+      violations.push(`${where} : src d'iframe littéral`);
+      continue;
+    }
+
+    const identifiers: string[] = [];
+    const visitIdentifier = (node: ts.Node): void => {
+      if (ts.isIdentifier(node)) identifiers.push(node.text);
+      ts.forEachChild(node, visitIdentifier);
+    };
+    visitIdentifier(expression);
+
+    if (identifiers.includes('url') || !identifiers.includes('id')) {
+      violations.push(`${where} : src d'iframe non dérivé de l'identifiant validé`);
+    }
+  }
+
+  return violations;
+}
+
+const embedGuardViolations = (files: readonly string[]): string[] =>
+  files.flatMap((file) => embedViolationsFor(parse(file), file));
+
+describe('sécurité des intégrations (P4.4)', () => {
+  it('n’autorise aucun composant client à importer l’extracteur ni le composant serveur', () => {
+    const violations = embedGuardViolations(sourceFiles).filter((line) =>
+      line.includes("'use client'"),
+    );
+    expect(violations.join('\n')).toBe('');
+  });
+
+  it('interdit tout dangerouslySetInnerHTML dans src/', () => {
+    const violations = embedGuardViolations(sourceFiles).filter((line) =>
+      line.includes('dangerouslySetInnerHTML'),
+    );
+    expect(violations.join('\n')).toBe('');
+  });
+
+  it('déclare toute iframe dans media-embed.tsx, avec un src dérivé de l’ID validé', () => {
+    const violations = embedGuardViolations(sourceFiles).filter(
+      (line) => line.includes('iframe') || line.includes("src d'iframe"),
+    );
+    expect(violations.join('\n')).toBe('');
+  });
+
+  it('détecte réellement une violation (les gardes précédentes ne sont pas vides)', () => {
+    const fixture = ts.createSourceFile(
+      join(ROOT, 'tests', '__fixture_embed__.tsx'),
+      `'use client';\n` +
+        `import { extractEmbed } from '@/lib/media/embed';\n` +
+        `export const X = ({ url }: { url: string }) => (\n` +
+        `  <iframe src={url} dangerouslySetInnerHTML={{ __html: url }} />\n` +
+        `);`,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
+
+    const violations = embedViolationsFor(fixture, join(SRC, '__fixture_embed__.tsx'));
+    expect(violations).toHaveLength(3);
+    expect(violations.join('\n')).toContain("'use client' importe");
+    expect(violations.join('\n')).toContain('dangerouslySetInnerHTML');
+    expect(violations.join('\n')).toContain('iframe déclarée hors de media-embed.tsx');
+
+    const rawSrc = ts.createSourceFile(
+      join(ROOT, 'tests', '__fixture_src__.tsx'),
+      `export const X = ({ url }: { url: string }) => <iframe src={url} />;`,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
+    const srcViolations = embedViolationsFor(rawSrc, join(SRC, 'media', 'media-embed.tsx'));
+    expect(srcViolations).toEqual([
+      `${join('src', 'media', 'media-embed.tsx')} : src d'iframe non dérivé de l'identifiant validé`,
+    ]);
+  });
+});
