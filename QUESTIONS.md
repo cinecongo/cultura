@@ -85,16 +85,18 @@ Exclus en V1 : commentaires, messagerie, followers, stories, notifications push,
 |---|---|---|---|
 | M1 | Seuil de lancement | Confirmez 50 acteurs, et « actif = au moins un contenu publié dans les 90 derniers jours » (A17 dit « à confirmer ») | 50 / 90 jours, configurables en base |
 | M2 | Suppression de compte | Que deviennent les contenus d'un acteur qui supprime son compte ? | **Tranchée par l'utilisateur le 2026-11-27 (P3.4) : contenus et fiche supprimés avec le compte, sans reliquat.** L'ancienne recommandation (fiche conservée) est écartée. |
-| M3 | Propriété | Un utilisateur peut-il posséder **plusieurs fiches** (ex. un promoteur avec deux salles) ? | Une seule fiche par compte en V1 (`UNIQUE(user_id)`), plusieurs comptes sinon |
+| M3 | Propriété | Un utilisateur peut-il posséder **plusieurs fiches** (ex. un promoteur avec deux salles) ? | **Tranchée par l'utilisateur le 2026-11-28 (P4.1) :** une seule fiche par compte (`UNIQUE(user_id)` en base), plusieurs comptes sinon |
 | M4 | Modération | Qui traite les signalements et retraits, avec quel délai ? | Équipe éditoriale, objectif 48 h (cahier §4.8) |
 | M5 | Images | Qui fournit les visuels des 100 événements de lancement, et sous quel accord écrit ? | Acteurs/promoteurs uniquement, accord archivé ; jamais d'image IA représentant un événement réel |
-| M6 | Villes / communes | Fournissez-vous la liste officielle des villes et communes, ou j'utilise la liste administrative angolaise ? | Liste officielle validée, seedée ; quartier en saisie libre normalisée |
+| M6 | Villes / communes | Fournissez-vous la liste officielle des villes et communes, ou j'utilise la liste administrative angolaise ? | **Tranchée par l'utilisateur le 2026-11-28 (P4.1) :** liste administrative seedée en base, proposée en `select`, valeurs normalisées ; **union cahier §7.3 + `seed.sql` confirmée le 2026-11-28** comme liste de travail P4.1 (liste officielle exhaustive toujours attendue, documentée comme dette) ; quartier hors périmètre P4.1 |
 | M7 | Formats | Les 7 formats du cahier sont-ils tous ouverts dès la V1, ou priorise-t-on actualité / événement / sortie musicale / vidéo ? | Tous, avec validation zod par format |
 | M8 | Prix | `prix` texte + `prix_kz` entier + `gratuit` : confirmez l'affichage « 5 000 Kz » et le filtre gratuit | Oui |
 | M9 | Emails | Langue d'envoi = `langue_preferee` de l'utilisateur ? | Oui, avec repli `pt` |
 | M10 | Rôles internes | Qui sont les premiers comptes `admin` et `editeur` ? | 1 admin + 1 éditeur minimum, création manuelle |
 | M11 | Recrutement | Qui pilote la liste des 50 acteurs et le pipeline de contact ? | Responsable acteurs, hors code (guide média §13) |
 | M12 | Légal | Un juriste local valide-t-il CGU, confidentialité et mentions (Lei n.º 22/11) ? | Oui, avant lancement ; bloquant Play Store |
+| M13 | Passage acteur | Comment un `membre` devient `acteur` sans modifier son rôle côté client, la revendication de fiche étant repoussée en P5.7 ? | **Tranchée par l'utilisateur le 2026-11-28 (P4.1) :** une RPC atomique crée la fiche, la marque `revendiquee`, lie `user_id` et pose `role='acteur'` ; aucun rôle accepté du client |
+| M14 | Champs profil | Quels champs du profil (cahier §7.4) sont obligatoires en P4.1, et que faire de la photo et des liens ? | **Tranchée par l'utilisateur le 2026-11-28 (P4.1) :** `nom`, `type`, `ville` obligatoires ; le reste optionnel ; pas d'upload (P4.5) ni d'embed (P4.4) ; `verified` réservé à l'admin |
 
 ---
 
@@ -114,7 +116,7 @@ Ces points ne changent pas le produit ; ils rendent le modèle de données inexa
 | T8 | `demandes_retrait` et `signalements` n'ont pas de traçabilité de traitement. | §10.1 | Ajouter `traite_par UUID REFERENCES users(id)`, `traite_at TIMESTAMPTZ`, `note_traitement TEXT`. |
 | T9 | `annonces.acteur_id` et `events.acteur_id` sont nullables alors que tout contenu a un acteur (même éditorial). | §10.1 | `NOT NULL` (l'équipe crée la fiche d'abord). |
 | T10 | `categories.nom` n'est ni unique ni pourvue d'un slug stable. | §10.1 | `nom TEXT UNIQUE NOT NULL`, `slug TEXT UNIQUE NOT NULL`, `ordre SMALLINT`. |
-| T11 | `acteurs_culturels.user_id` n'est pas unique : plusieurs comptes pourraient revendiquer la même fiche. | §10.1 | `UNIQUE(user_id)` en V1 (décision M3), plus index unique partiel sur `revendications_fiches(acteur_id) WHERE statut='en_attente'`. |
+| T11 | `acteurs_culturels.user_id` n'est pas unique : plusieurs comptes pourraient revendiquer la même fiche. | §10.1 | `UNIQUE(user_id)` décidé pour V1 (M3, à appliquer en P4.1) ; l'index unique partiel sur `revendications_fiches(acteur_id) WHERE statut='en_attente'` reste à appliquer en P5.7. |
 | T12 | La déduplication des vues n'a pas d'index adapté. | §8, §10.1 | Index unique sur `(content_type, content_id, session_id, date_trunc('hour', viewed_at))` ou colonne générée `vue_heure`. |
 | T13 | Aucune clé primaire n'a de valeur par défaut (`gen_random_uuid()`). | §10.1 | `DEFAULT gen_random_uuid()` sur tous les `id UUID PRIMARY KEY`. |
 | T14 | `shares.canal` inclut `natif` mais le modèle ne distingue pas partage web/mobile. | §10.1 | Garder `natif` ; documenter que `natif` = feuille de partage Android. |

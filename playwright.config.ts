@@ -35,9 +35,10 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.e2e.ts',
   fullyParallel: false,
-  // Deux workers maximum : le serveur `next dev` unique sature au-delà et
-  // l'hydratation des formulaires dépasse alors le délai des tests (P3.4).
-  workers: 2,
+  // Un seul worker : le serveur `next dev` unique sature à deux workers et
+  // produit des erreurs de compilation (« Unexpected end of JSON input ») puis
+  // des timeouts de navigation sur des tests pourtant valides (observé P4.1).
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   // Le premier test arrive pendant le premier compile Turbopack de `next dev` :
   // l'overlay de développement peut alors lever un faux « Unexpected end of

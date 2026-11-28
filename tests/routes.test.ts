@@ -143,6 +143,30 @@ describe('handlers du compte (P3.4)', () => {
   });
 });
 
+describe('création de fiche (P4.1)', () => {
+  it('fournit une page web par langue sans handler mobile', () => {
+    for (const locale of locales) {
+      const segment = segmentsFor(locale).actorCreate;
+      const file = join(
+        process.cwd(),
+        'src',
+        'app',
+        '(localized)',
+        '[locale]',
+        '(actor)',
+        segment,
+        'page.web.tsx',
+      );
+      expect(existsSync(file), `${locale}.actorCreate → /${locale}/${segment}`).toBe(true);
+      expect(routePath(locale, { name: 'actorCreate' })).toBe(`/${locale}/${segment}`);
+    }
+    const web = join(process.cwd(), 'src', 'app', 'api', 'actor-profile', 'route.web.ts');
+    const mobile = join(process.cwd(), 'src', 'app', 'api', 'actor-profile', 'route.mobile.ts');
+    expect(existsSync(web), 'api/actor-profile/route.web.ts').toBe(true);
+    expect(existsSync(mobile), 'api/actor-profile/route.mobile.ts').toBe(false);
+  });
+});
+
 describe('localeFromPath', () => {
   it('extrait la langue du premier segment', () => {
     expect(localeFromPath('/pt/hoje')).toBe('pt');

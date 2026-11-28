@@ -64,8 +64,14 @@ function refused(locale: Locale, space: RoleSpace) {
       title={t(locale, 'auth.guard.forbidden.title')}
       lead={t(locale, 'auth.guard.forbidden.roleLead')}
     >
-      <Link href={routePath(locale, { name: 'account' })} className="text-link mt-8 inline-block">
-        {t(locale, 'auth.account.title')}
+      <Link
+        href={routePath(
+          locale,
+          space === 'actorSpace' ? { name: 'actorCreate' } : { name: 'account' },
+        )}
+        className="text-link mt-8 inline-block"
+      >
+        {t(locale, space === 'actorSpace' ? 'actorProfile.account.link' : 'auth.account.title')}
       </Link>
     </AuthShell>
   );

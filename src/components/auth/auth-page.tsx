@@ -103,6 +103,25 @@ export function authPage(name: AuthScreenName, segment: string) {
         title={t(locale, 'auth.account.title')}
       >
         <p className="type-body mt-8 text-ink">{profile.email}</p>
+        {profile.role === 'membre' ? (
+          <section
+            aria-labelledby="account-actor-create"
+            className="mt-8 border-t border-line pt-8"
+          >
+            <h2 id="account-actor-create" className="type-h2 text-ink">
+              {t(locale, 'actorProfile.account.title')}
+            </h2>
+            <p className="type-body mt-3 max-w-[64ch] text-stone">
+              {t(locale, 'actorProfile.account.lead')}
+            </p>
+            <Link
+              href={routePath(locale, { name: 'actorCreate' })}
+              className="text-link mt-4 inline-block"
+            >
+              {t(locale, 'actorProfile.account.link')}
+            </Link>
+          </section>
+        ) : null}
         <AccountData locale={locale} />
         <SignoutButton locale={locale} />
       </AuthShell>

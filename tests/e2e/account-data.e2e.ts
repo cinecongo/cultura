@@ -142,6 +142,7 @@ async function seedOwnedData(
         nom: 'Fiche suppression',
         type: 'artiste',
         statut_fiche: 'revendiquee',
+        ville: 'Luanda',
         user_id: id,
         cree_par: id,
       },

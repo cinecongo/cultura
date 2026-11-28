@@ -17,6 +17,7 @@ export type RateLimitScope =
   | 'password'
   | 'callback'
   | 'roles'
+  | 'actorProfile'
   | 'accountExport'
   | 'accountDelete';
 

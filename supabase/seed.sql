@@ -39,11 +39,12 @@ insert into public.users (id, nom, email, role, langue_preferee) values
 on conflict (id) do nothing;
 
 insert into public.acteurs_culturels (id, user_id, statut_fiche, cree_par, source_url, nom, type, bio, ville, commune, photo, telephone, email_contact, genre, liens, verified, verified_at, verified_by) values
-  ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'geree_par_equipe', null, null, 'Fictício Aren', 'artiste', 'Fictício. Banda de música angolana fictícia.', 'Luanda', 'Luanda Sul', null, null, null, 'ficticio', null, false, null, null),
-  ('40000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000002', 'geree_par_equipe', null, null, 'Fictícia Sala', 'salle', 'Fictícia. Espaço fictício de cinema.', 'Luanda', 'Luanda Norte', null, null, null, null, null, false, null, null),
-  ('40000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000003', 'geree_par_equipe', null, null, 'Fictif Festival', 'festival', 'Fictif. Festival fictício de performance.', 'Huambo', 'Huambo', null, null, null, null, null, false, null, null),
-  ('40000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000005', 'geree_par_equipe', null, null, 'Fictícia Dança', 'artiste', 'Fictícia. Companhia fictícia de dança.', 'Benguela', 'Benguela', null, null, null, null, null, false, null, null),
-  ('40000000-0000-4000-8000-000000000005', '30000000-0000-4000-8000-000000000006', 'geree_par_equipe', null, null, 'Fictício Arte', 'organisation', 'Fictício. Coletivo fictício de artes visuais.', 'Lobito', 'Lobito', null, null, null, null, null, false, null, null)
+  -- ADR-009 art. 2 : fiches gérées par l'équipe, sans propriétaire (user_id null).
+  ('40000000-0000-4000-8000-000000000001', null, 'geree_par_equipe', null, null, 'Fictício Aren', 'artiste', 'Fictício. Banda de música angolana fictícia.', 'Luanda', 'Luanda Sul', null, null, null, 'ficticio', null, false, null, null),
+  ('40000000-0000-4000-8000-000000000002', null, 'geree_par_equipe', null, null, 'Fictícia Sala', 'salle', 'Fictícia. Espaço fictício de cinema.', 'Luanda', 'Luanda Norte', null, null, null, null, null, false, null, null),
+  ('40000000-0000-4000-8000-000000000003', null, 'geree_par_equipe', null, null, 'Fictif Festival', 'festival', 'Fictif. Festival fictício de performance.', 'Huambo', 'Huambo', null, null, null, null, null, false, null, null),
+  ('40000000-0000-4000-8000-000000000004', null, 'geree_par_equipe', null, null, 'Fictícia Dança', 'artiste', 'Fictícia. Companhia fictícia de dança.', 'Benguela', 'Benguela', null, null, null, null, null, false, null, null),
+  ('40000000-0000-4000-8000-000000000005', null, 'geree_par_equipe', null, null, 'Fictício Arte', 'organisation', 'Fictício. Coletivo fictício de artes visuais.', 'Lobito', 'Lobito', null, null, null, null, null, false, null, null)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
