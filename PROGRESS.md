@@ -32,7 +32,7 @@
 | **Gate G3** | Clôture P3 | `DONE` | **FRANCHIE le 2026-11-28** après le verdict `VALIDÉ` de P3.3 (P3.1, P3.2, P3.3 et P3.4 tous `DONE`) ; réserves de production O12 et clé legacy hors Gate technique |
 | P4.1 | Compte acteur + profil | `DONE` | **VALIDÉ par le verifier indépendant le 2026-11-28** (session `ses_ddd3dd44cffexniz4H5t04nXLU`) : 159/159 + 32/32 + 36/36, builds/secrets/audit/dry-run verts, 8/8 migrations, 0 bloquant. Gate G4 reste ouvert (P4.2–P4.6 `TODO`) |
 | P4.2 | Formulaires d'annonces par format | `DONE` | **VALIDÉ par le verifier indépendant le 2026-11-28** (session `ses_ddccb746fffe7cjfYMZx1w6CuR`) : 174/174 + 40/40 + 37/37, 10/10 migrations, dry-run à jour, correctif SQL NULL poussé et rejoué, commit `a62d3ac` poussé. Gate G4 reste ouvert (P4.3–P4.6 `TODO`) |
-| P4.3 | Événements | `DONE` | **VALIDÉ par le verifier indépendant le 2026-11-28** (session `ses_ddc04db2dffeGRznQtkLRcUBPP`) : 191/191 + 44/44 + 38/38, 11/11 migrations, dry-run à jour, RPC et formulaire livrés, 0 bloquant. Gate G4 reste ouvert (P4.4–P4.6 `TODO`) |
+| P4.3 | Événements | `DONE` | **VALIDÉ par le verifier indépendant le 2026-11-28** (session `ses_ddc04db2dffeGRznQtkLRcUBPP`) : 191/191 + 44/44 + 38/38, 11/11 migrations, dry-run à jour, RPC et formulaire livrés, 0 bloquant, commits `fa0d529`/`a939999`/`6aa4ae2` poussés. Gate G4 reste ouvert (P4.4–P4.6 `TODO`) |
 | P4.4 → P10 | — | `TODO` | — |
 
 **Gate G0 : FRANCHIE le 2026-11-23** par validation humaine (« tu as le go »), avec **réserves** :
@@ -1471,3 +1471,5 @@ Session : `ses_ddc04db2dffeGRznQtkLRcUBPP`. Verdict : **VALIDÉ**. **Zéro bloqu
 - **Réserves non bloquantes :** (1) décompte i18n corrigé de 52 à 63 ci-dessus ; (2) six artefacts SSG `__next_error__` pour des couples langue/segment invalides (les couples valides sont dynamiques et les invalides renvoient 404, sans impact utilisateur) ; (3) la garde web doit être lancée juste après `build:web`, les deux cibles partageant `.next`. Aucune n'empêche la clôture.
 
 **[P4.3] DONE** — 2026-11-28 — **VALIDÉ** par le verifier indépendant (session `ses_ddc04db2dffeGRznQtkLRcUBPP`). Gate G4 reste ouvert (P4.4–P4.6 `TODO`).
+
+- **Commits P4.3 poussés le 2026-11-28 :** `fa0d529` (`docs: ADR-011 et cadrage P4.3 événements par acteur`), `a939999` (`feat(db): création d'événements par RPC sécurisée`), `6aa4ae2` (`feat(events): formulaire de création d'événement culturel`). `git push origin main` : `c3e7ff5..6aa4ae2  main -> main` ; `git status -sb` = `## main...origin/main`, `HEAD = origin/main = 6aa4ae2`. Les trois hooks pré-commit (ESLint, gitleaks sur l'index) sont verts ; aucun secret, `.env`, keystore ou `google-services.json` n'a été commité. Migration distante inchangée (11/11, dry-run à jour) : le push Git ne réapplique aucune migration.
