@@ -23,7 +23,8 @@
 | équipe Cultura | equipa Cultura | Cultura team | Toujours avec « Cultura ». |
 | page « Aujourd'hui » | página « Hoje » | “Today” page | Écran d'accueil. |
 | agenda culturel | agenda cultural | cultural agenda | |
-| événement | evento | event | |
+| événement | evento | event | Terme général. |
+| événement culturel | evento cultural | cultural event | P4.3 : création par un acteur culturel dans `events`. Jamais « publication ». |
 | sortie musicale | lançamento musical | music release | |
 | mise en avant | destaque | featured | Sponsorisé le cas échéant. |
 | source publique | fonte pública | public source | URL obligatoire pour le contenu équipe. |
@@ -56,7 +57,7 @@
 | Supprimer mon compte | Apagar a minha conta | Delete my account |
 | Supprimer définitivement le compte | Apagar a conta definitivamente | Delete account permanently |
 | Publier une annonce culturelle | Publicar anúncio cultural | Publish cultural announcement |
-| Publier un événement | Publicar evento | Publish event |
+| Créer un événement culturel | Criar evento cultural | Create a cultural event | P4.3 : envoi pour validation, sans fiche publique. |
 | Enregistrer le brouillon | Guardar rascunho | Save draft |
 | Soumettre pour validation | Enviar para análise | Submit for review |
 | J'aime | Gosto | Like |
