@@ -80,7 +80,7 @@ async function cleanupTestData(client: Client): Promise<void> {
   await client.query(`delete from public.events_acteurs where event_id = any($1::uuid[])`, [
     EVENTS_TEST,
   ]);
-  await client.query(`delete from public.events where id = any($1::uuid[])`, [EVENTS_TEST]);
+  await client.query(`delete from public.events where acteur_id = any($1::uuid[])`, [FICHES_TEST]);
   await client.query(
     `delete from public.annonces
       where id = any($1::uuid[]) or acteur_id = any($2::uuid[])`,
@@ -91,7 +91,8 @@ async function cleanupTestData(client: Client): Promise<void> {
   ]);
   await client.query(
     `delete from public.auth_rate_limits
-      where key = any(array(select 'annonce:' || md5(u::text) from unnest($1::uuid[]) u))`,
+      where key = any(array(select 'annonce:' || md5(u::text) from unnest($1::uuid[]) u))
+         or key = any(array(select 'evenement:' || md5(u::text) from unnest($1::uuid[]) u))`,
     [TEST_UIDS],
   );
   await client.query(`delete from auth.users where id = any($1::uuid[])`, [TEST_UIDS]);
@@ -464,23 +465,164 @@ describe('RLS — matrice anonyme / membre / acteur A / acteur B / éditeur / ad
     );
   });
 
-  it('création d’événement : acteur A réussit, acteur B est refusé sur la fiche de A', async () => {
-    await setJwtUser(client, ACTEUR_A);
-    const cree = await client.query(
-      `insert into public.events (id, acteur_id, titre, ville, date_event)
-       values ($1, $2, 'Événement Test A', 'Luanda', now())`,
-      [EVENT_A, FICHE_A],
+  /**
+   * Appel RPC P4.3 avec des valeurs par défaut conformes, surchargeables pour
+   * exercer les gardes SQL sans jamais toucher aux champs dérivés.
+   */
+  const appelerCreationEvenement = (
+    champs: Partial<{
+      titre: string;
+      description: string | null;
+      date_event: string;
+      date_fin: string | null;
+      ville: string;
+      commune: string;
+      quartier: string;
+      lieu: string;
+      categorie_id: string;
+      prix: string | null;
+      prix_kz: number;
+      gratuit: boolean;
+      contact: string;
+      langue: string;
+    }> = {},
+  ) =>
+    client.query(
+      `select public.create_evenement(
+         $1, $2, $3::timestamptz, $4::timestamptz, $5, $6, $7, $8,
+         $9::uuid, $10, $11, $12, $13, $14
+       ) as id`,
+      [
+        champs.titre ?? 'Événement Test',
+        champs.description ?? null,
+        champs.date_event ?? '2027-01-15T18:00:00Z',
+        champs.date_fin ?? null,
+        champs.ville ?? 'Luanda',
+        champs.commune ?? 'Luanda Sul',
+        champs.quartier ?? 'Alvalade',
+        champs.lieu ?? 'Casa da Cultura',
+        champs.categorie_id ?? CATEGORIE_TEST,
+        champs.prix ?? null,
+        champs.prix_kz ?? 0,
+        champs.gratuit ?? true,
+        champs.contact ?? '+244923000000',
+        champs.langue ?? 'pt',
+      ],
     );
-    expect(cree.rowCount).toBe(1);
 
+  it('création d’événement : la RPC dérive la fiche et refuse l’INSERT direct', async () => {
+    // L’INSERT direct est fermé, y compris avec des champs dérivés forgés.
     await setJwtUser(client, ACTEUR_B);
     await expect(
       client.query(
-        `insert into public.events (id, acteur_id, titre, ville, date_event)
-         values ($1, $2, 'Événement Test B', 'Luanda', now())`,
-        [EVENT_B, FICHE_A],
+        `insert into public.events (id, acteur_id, titre, ville, commune, date_event, slug, origine, statut, categorie_id, quartier, contact, prix_kz, gratuit, langue)
+         values ($1, $2, 'Événement Test B', 'Luanda', 'Luanda Sul', now(), 'forge', 'acteur', 'en_attente', $3, 'Alvalade', '+244923000000', 0, true, 'pt')`,
+        [EVENT_B, FICHE_B, CATEGORIE_TEST],
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: '42501' });
+
+    // La RPC ignore tout `acteur_id` forgé : elle lit la fiche revendiquée
+    // du compte courant (FICHE_B appartient à l’acteur B).
+    const cree = await client.query(
+      `select public.create_evenement($1, $2, now()::timestamptz, null::timestamptz,
+                                      $3, $4, $5, $6, $7, null::text, 0, true, $8, $9) as id`,
+      [
+        'Événement Test B',
+        'Description fictive de test.',
+        'Luanda',
+        'Luanda Sul',
+        'Alvalade',
+        'Casa da Cultura',
+        CATEGORIE_TEST,
+        '+244923000000',
+        'pt',
+      ],
+    );
+    const id = cree.rows[0].id;
+    expect(id).toBeTruthy();
+    const ligne = await client.query(
+      `select acteur_id, origine, statut, slug from public.events where id = $1`,
+      [id],
+    );
+    expect(ligne.rows[0].acteur_id).toBe(FICHE_B);
+    expect(ligne.rows[0].origine).toBe('acteur');
+    expect(ligne.rows[0].statut).toBe('en_attente');
+    expect(ligne.rows[0].slug).not.toBe('forge');
+  });
+
+  it('contraintes SQL P4.3 : référentiels et cohérence refusés en 23514', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    await expect(appelerCreationEvenement({ ville: 'Paris' })).rejects.toMatchObject({
+      code: '23514',
+    });
+    await expect(appelerCreationEvenement({ commune: 'Inconnue' })).rejects.toMatchObject({
+      code: '23514',
+    });
+    await expect(appelerCreationEvenement({ quartier: '   ' })).rejects.toMatchObject({
+      code: '23514',
+    });
+    await expect(appelerCreationEvenement({ contact: '   ' })).rejects.toMatchObject({
+      code: '23514',
+    });
+    await expect(
+      appelerCreationEvenement({ gratuit: false, prix_kz: 0, prix: 'invitation' }),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      appelerCreationEvenement({ date_fin: '2027-01-14T18:00:00Z' }),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('événement : champs dérivés protégés en 42501, titre modifiable', async () => {
+    await setJwtUser(client, ACTEUR_B);
+    const cree = await appelerCreationEvenement({ titre: 'Événement Protégé' });
+    const id = cree.rows[0].id as string;
+    const tentatives: readonly (readonly [string, string])[] = [
+      ['statut', "'valide'"],
+      ['origine', "'equipe'"],
+      ['acteur_id', `'${FICHE_A}'`],
+      ['slug', "'forge'"],
+      ['source_url', "'https://exemple.test'"],
+      ['annule', 'true'],
+      ['created_at', "'2020-01-01T00:00:00Z'"],
+      ['id', `'${EVENT_A}'`],
+    ];
+    for (const [colonne, valeur] of tentatives) {
+      await expect(
+        client.query(`update public.events set ${colonne} = ${valeur} where id = $1`, [id]),
+        `${colonne} ne doit pas être modifiable`,
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    const modification = await client.query(
+      `update public.events set titre = 'Événement Modifié' where id = $1`,
+      [id],
+    );
+    expect(modification.rowCount).toBe(1);
+  });
+
+  it('événement : un membre sans fiche revendiquée est refusé en 42501', async () => {
+    await setJwtUser(client, MEMBRE);
+    await expect(appelerCreationEvenement({ titre: 'Tentative Membre' })).rejects.toMatchObject({
+      code: '42501',
+    });
+  });
+
+  it('limitation SQL : la vingt et unième création d’événement est refusée', async () => {
+    // Fenêtre isolée : les tests précédents ont consommé des tentatives. La
+    // purge se fait avec le rôle de connexion, aucune policy DELETE n'étant
+    // ouverte aux membres sur `auth_rate_limits`.
+    await resetRlsSession(client);
+    await client.query(
+      `delete from public.auth_rate_limits where key = 'evenement:' || md5($1::text)`,
+      [ACTEUR_B],
+    );
+    await setJwtUser(client, ACTEUR_B);
+    for (let i = 0; i < 20; i += 1) {
+      const reponse = await appelerCreationEvenement({ titre: `Limite SQL ${i}` });
+      expect(reponse.rows[0].id, `création ${i}`).toBeTruthy();
+    }
+    await expect(appelerCreationEvenement({ titre: 'Limite SQL 21' })).rejects.toMatchObject({
+      code: '42501',
+    });
   });
 
   it('modification : un acteur ne modifie pas une annonce dont il n’est pas propriétaire', async () => {

@@ -25,6 +25,7 @@ export type RouteName =
   | 'account'
   | 'actorCreate'
   | 'annonceCreate'
+  | 'eventCreate'
   | 'actorSpace'
   | 'adminSpace';
 
@@ -44,6 +45,7 @@ export type Route =
         | 'account'
         | 'actorCreate'
         | 'annonceCreate'
+        | 'eventCreate'
         | 'actorSpace'
         | 'adminSpace';
     }
@@ -70,6 +72,7 @@ const segments: Record<Locale, SegmentTable> = {
     account: 'conta',
     actorCreate: 'criarfiche',
     annonceCreate: 'criaranuncio',
+    eventCreate: 'criarevento',
     actorSpace: 'espacoagente',
     adminSpace: 'espacoadmin',
   },
@@ -89,6 +92,7 @@ const segments: Record<Locale, SegmentTable> = {
     account: 'compte',
     actorCreate: 'creerfiche',
     annonceCreate: 'creerannonce',
+    eventCreate: 'creerevenement',
     actorSpace: 'espaceacteur',
     adminSpace: 'espaceadmin',
   },
@@ -108,6 +112,7 @@ const segments: Record<Locale, SegmentTable> = {
     account: 'account',
     actorCreate: 'createprofile',
     annonceCreate: 'createannouncement',
+    eventCreate: 'createevent',
     actorSpace: 'actorspace',
     adminSpace: 'adminspace',
   },

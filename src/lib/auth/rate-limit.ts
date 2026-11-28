@@ -19,6 +19,7 @@ export type RateLimitScope =
   | 'roles'
   | 'actorProfile'
   | 'annonce'
+  | 'evenement'
   | 'accountExport'
   | 'accountDelete';
 
