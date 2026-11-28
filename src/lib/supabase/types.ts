@@ -1613,77 +1613,80 @@ export type Database = {
         Row: {
           acteur_id: string | null;
           annule: boolean | null;
-          categorie_id: string | null;
-          commune: string | null;
+          categorie_id: string;
+          commune: string;
           contact: string | null;
           created_at: string;
           date_event: string;
           date_fin: string | null;
           description: string | null;
-          gratuit: boolean | null;
+          gratuit: boolean;
           id: string;
           image: string | null;
           langue: string;
           lieu: string | null;
           origine: string;
           prix: string | null;
-          prix_kz: number | null;
+          prix_kz: number;
           quartier: string | null;
           slug: string | null;
           source_url: string | null;
           statut: string;
           titre: string;
+          updated_at: string;
           ville: string;
         };
         ComputedFields: never;
         Insert: {
           acteur_id?: string | null;
           annule?: boolean | null;
-          categorie_id?: string | null;
-          commune?: string | null;
+          categorie_id: string;
+          commune: string;
           contact?: string | null;
           created_at?: string;
           date_event: string;
           date_fin?: string | null;
           description?: string | null;
-          gratuit?: boolean | null;
+          gratuit?: boolean;
           id: string;
           image?: string | null;
           langue?: string;
           lieu?: string | null;
           origine?: string;
           prix?: string | null;
-          prix_kz?: number | null;
+          prix_kz?: number;
           quartier?: string | null;
           slug?: string | null;
           source_url?: string | null;
           statut?: string;
           titre: string;
+          updated_at?: string;
           ville: string;
         };
         Update: {
           acteur_id?: string | null;
           annule?: boolean | null;
-          categorie_id?: string | null;
-          commune?: string | null;
+          categorie_id?: string;
+          commune?: string;
           contact?: string | null;
           created_at?: string;
           date_event?: string;
           date_fin?: string | null;
           description?: string | null;
-          gratuit?: boolean | null;
+          gratuit?: boolean;
           id?: string;
           image?: string | null;
           langue?: string;
           lieu?: string | null;
           origine?: string;
           prix?: string | null;
-          prix_kz?: number | null;
+          prix_kz?: number;
           quartier?: string | null;
           slug?: string | null;
           source_url?: string | null;
           statut?: string;
           titre?: string;
+          updated_at?: string;
           ville?: string;
         };
         Relationships: [
@@ -2217,6 +2220,25 @@ export type Database = {
         };
         Returns: string;
       };
+      create_evenement: {
+        Args: {
+          p_categorie_id: string;
+          p_commune: string;
+          p_contact: string;
+          p_date_event: string;
+          p_date_fin: string;
+          p_description: string;
+          p_gratuit: boolean;
+          p_langue: string;
+          p_lieu: string;
+          p_prix: string;
+          p_prix_kz: number;
+          p_quartier: string;
+          p_titre: string;
+          p_ville: string;
+        };
+        Returns: string;
+      };
       cultura_actor_rpc_owner: { Args: Record<PropertyKey, never>; Returns: unknown };
       cultura_annonce_rate_limit: { Args: { p_uid?: string }; Returns: boolean };
       cultura_auth_rate_limit: {
@@ -2227,9 +2249,19 @@ export type Database = {
         Args: { p_email: string; p_user_id: string };
         Returns: undefined;
       };
+      cultura_event_rate_limit: { Args: { p_uid?: string }; Returns: boolean };
       cultura_is_acteur: { Args: { uid?: string }; Returns: boolean };
       cultura_is_admin: { Args: { uid?: string }; Returns: boolean };
       cultura_is_editor: { Args: { uid?: string }; Returns: boolean };
+      find_similar_events: {
+        Args: { p_date_event: string; p_lieu: string; p_titre: string };
+        Returns: {
+          date_event: string;
+          id: string;
+          titre: string;
+          ville: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
