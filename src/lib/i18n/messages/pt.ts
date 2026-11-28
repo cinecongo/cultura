@@ -390,6 +390,9 @@ export const pt = {
   'meta.eventCreate.title': 'Criar evento cultural — Cultura',
   'meta.eventCreate.description': 'Descrevam o vosso evento cultural para a agenda de Angola.',
 
+  'media.embed.youtube': 'Integração YouTube',
+  'media.embed.spotify': 'Integração Spotify',
+
   'meta.signup.title': 'Criar conta — Cultura',
   'meta.signup.description': 'Criem a vossa conta e sigam a agenda cultural de Angola.',
   'meta.signin.title': 'Entrar — Cultura',

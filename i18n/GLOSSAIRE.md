@@ -103,6 +103,8 @@
 | Photo | Fotografia | Photo | |
 | Lien YouTube | Link do YouTube | YouTube link | |
 | Lien Spotify | Link do Spotify | Spotify link | |
+| Intégration YouTube | Integração YouTube | YouTube embed | P4.4 : identifiant extrait côté serveur, iframe construite depuis l'ID seul |
+| Intégration Spotify | Integração Spotify | Spotify embed | P4.4 : identifiant extrait côté serveur, iframe construite depuis l'ID seul |
 | Genre artistique | Género artístico | Artistic genre | |
 | Biographie | Biografia | Biography | |
 | Réseaux sociaux | Redes sociais | Social links | |
