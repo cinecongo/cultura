@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { ImageUploadField, readPreview } from '@/components/media/image-upload-field.web';
+import {
+  ImageUploadField,
+  readPreview,
+  UploadError,
+} from '@/components/media/image-upload-field.web';
 import { mediaFeedbackFrom, mediaFeedbackText } from '@/lib/media/feedback';
 import { IMAGE_ACCEPT } from '@/lib/media/limits';
 
@@ -11,6 +15,7 @@ import { IMAGE_ACCEPT } from '@/lib/media/limits';
  * rendu en HTML statique, comme le reste de l'application.
  */
 
+const ORIGIN = 'https://project.supabase.co';
 const render = (locale: 'pt' | 'fr' | 'en') =>
   renderToStaticMarkup(<ImageUploadField locale={locale} id="visuel" />);
 
@@ -38,23 +43,58 @@ describe('ImageUploadField — rendu statique', () => {
     expect(render('en')).not.toContain('Imagem');
   });
 
-  it('n’accepte comme aperçu qu’une URL https avec des dimensions valides', () => {
+  it('rend un état d’erreur avec message, titre et reprise actionnable', () => {
+    for (const locale of ['pt', 'fr', 'en'] as const) {
+      const html = renderToStaticMarkup(
+        <UploadError
+          locale={locale}
+          id="visuel-error"
+          feedback={{ key: 'mediaUpload.error.malformed' }}
+        />,
+      );
+      expect(html).toContain('id="visuel-error"');
+      expect(html).toContain('role="alert"');
+      expect(html).toContain('aria-live="assertive"');
+      expect(html).toContain('<button');
+      expect(html).toContain('min-h-11');
+    }
+    const pt = renderToStaticMarkup(
+      <UploadError
+        locale="pt"
+        id="visuel-error"
+        feedback={{ key: 'mediaUpload.error.malformed' }}
+      />,
+    );
+    expect(pt).toContain('Não foi possível preparar a imagem.');
+    expect(pt).toContain('Tentar novamente');
+    expect(pt).toContain('O ficheiro não é uma imagem válida.');
+  });
+
+  it('n’accepte comme aperçu qu’une URL signée https du projet', () => {
     const good = {
-      previewUrl:
-        'https://project.supabase.co/storage/v1/object/sign/cultura-media/a/b.webp?token=x',
+      previewUrl: `${ORIGIN}/storage/v1/object/sign/cultura-media/a/b.webp?token=x`,
       width: 640,
       height: 427,
     };
-    expect(readPreview(good)).toEqual({
+    expect(readPreview(good, ORIGIN)).toEqual({
       url: good.previewUrl,
       width: 640,
       height: 427,
     });
-    expect(readPreview({ ...good, previewUrl: 'javascript:alert(1)' })).toBeNull();
-    expect(readPreview({ ...good, previewUrl: 'http://project.supabase.co/x' })).toBeNull();
-    expect(readPreview({ ...good, width: 0 })).toBeNull();
-    expect(readPreview({ ...good, height: Number.NaN })).toBeNull();
-    expect(readPreview(null)).toBeNull();
+    expect(readPreview({ ...good, previewUrl: 'javascript:alert(1)' }, ORIGIN)).toBeNull();
+    expect(readPreview({ ...good, previewUrl: 'http://project.supabase.co/x' }, ORIGIN)).toBeNull();
+    expect(
+      readPreview(
+        { ...good, previewUrl: 'https://hote-tier.test/storage/v1/object/sign/x' },
+        ORIGIN,
+      ),
+    ).toBeNull();
+    expect(
+      readPreview({ ...good, previewUrl: `${ORIGIN}/storage/v1/object/public/x` }, ORIGIN),
+    ).toBeNull();
+    expect(readPreview({ ...good, width: 0 }, ORIGIN)).toBeNull();
+    expect(readPreview({ ...good, height: Number.NaN }, ORIGIN)).toBeNull();
+    expect(readPreview(null, ORIGIN)).toBeNull();
   });
 });
 
@@ -64,6 +104,7 @@ describe('retours d’erreur de l’upload (P4.5)', () => {
       'mediaUpload.error.tooLarge',
     );
     expect(mediaFeedbackFrom({ errorKey: 'console.log(1)' }).key).toBe('auth.error.generic');
+    expect(mediaFeedbackFrom({ errorKey: 'auth.error.retry' }).key).toBe('auth.error.generic');
     expect(mediaFeedbackFrom(null).key).toBe('auth.error.generic');
   });
 

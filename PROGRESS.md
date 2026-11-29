@@ -1542,3 +1542,36 @@ Session : `ses_ddbd0b177ffe49rExabif3KhJK`. Verdict : **VALIDÉ**. **Zéro bloqu
 - **Arbitrages humains du 2026-11-29 :** périmètre « pipeline + route + aperçu » ; aucune intégration storage dans les champs `photo`/`image` ; `sharp@0.35.5` en dépendance directe ; upload réel avec test distant ; **après contre-revue** : ADR-013 remplace ADR-003 §11 avec préfixe `{user_id}/{uuid}.webp` (garde `actorSpace` inchangé) et `collectStoragePaths()` étendue par `list()` paginé du bucket pour éviter les orphelins après suppression de compte.
 - **Contre-revue `architect` (session `ses_dda87881affeVs8p1pI9rPmkXN`) :** premier verdict **DÉFAVORABLE** (10 réserves : dérogation ADR-003, chemin sans fiche, orphelins, borne réelle, seuil 200 Ko, `.web.tsx`, en-têtes, purge, preuves, i18n) ; ADR révisée puis second verdict **FAVORABLE SOUS RÉSERVE**, 0 bloquant, 5 précisions non bloquantes intégrées à l'ADR (pagination du `list()`, export `mediaUploadEndpoint`, en-têtes 200/413/429, purge du scope, plafond 200 Ko unique).
 - **Waiver design consigné :** le composant n'étant câblé dans aucune page en P4.5, aucune capture 360 px ni revue `designer-critic` visuelle n'est produite ; la revue portera sur le balisage statique rendu et la checklist WCAG 2.1 AA. Le plafond unique de 200 Ko s'applique aussi aux images pleine largeur (renoncement assumé au 350 Ko de `DESIGN.md:520`).
+
+### Implémentation et revues indépendantes (2026-11-29)
+
+- **Livraison initiale :** commits `c5f7439` (`feat(media): upload WebP borné, route sécurisée et aperçu i18n`) et `9d17e31` (`test(media): pipeline, garde AST, rendu et upload réel WebP`) ; `sharp@0.35.5` en dépendance directe, pipeline `server-only`, route `POST`, composant `.web.tsx`, 13 clés PT/FR/EN, glossaire, scope `mediaUpload`, purge et listing P3.4, en-têtes `/api/media/:path*`.
+- **Revue `security-reviewer`** (`ses_dda6e9ef3ffea2oyJ7sYHmR1rh`) : **DÉFAVORABLE**, 3 bloquants : (B1) chemins injectés dans `liens`/`donnees` pouvant supprimer un objet tiers via `service_role` ; (B2) listing fail-open avant suppression irréversible ; (B3) fenêtre de concurrence upload/suppression. Réserves non bloquantes : `cacheControl: '3600'`, 429 mal traduit, signature AVIF incomplète, quatre décodages, `readPreview` sans allowlist, CSP absente, bombe PNG non probante, pas de zod, UUID laxiste.
+- **Revue `qa-tester`** (`ses_dda6e9eedffed5p7CGyszRA3Ap`) : **DÉFAVORABLE**, 4 bloquants : polyglotte « neutralisé » au lieu d'être refusé, pagination > 200 non prouvée, branche flux/413 de la route non exercée, non-journalisation de l'URL signée non assertée. Réserves non bloquantes : fixture AST partielle, clés `error.title`/`error.retry` mortes, whitelist élargie, AVIF multi-pages.
+- **Revue `designer-critic`/`i18n-auditor`** (`ses_dda6e9eddffeSnm64IuJmORy2S`) : **DÉFAVORABLE**, 1 bloquant : aucune reprise d'erreur actionnable (`input.value` non vidé, clé `retry` morte). Réserves non bloquantes N1–N7 : `type-caption` inexistant, bordure/icône d'erreur, focus perdu par `disabled`, `error.title` inutilisée, repli « 3600 segundos », `loading="lazy"`, relecture PT-AO humaine.
+
+### Corrections uniques appliquées après les trois revues
+
+1. **Refus réel des polyglottes** : `upload.ts` vérifie l'encadrement complet (IEND, EOI, taille RIFF, boîtes ISO BMFF), la cohérence du format décodé et génère un seul pipeline `.clone()` par palier ; tests dédiés (ajout, troncature, PNG 16 Mpx valide).
+2. **Propriété des chemins** : `filterOwnedStoragePaths()` n'autorise que les préfixes du compte et de ses fiches/annonces/événements possédés ; `listUploadPaths()` exige un UUID strict, l'égalité du chemin normalisé, échoue fermé sur erreur ou 50 pages pleines.
+3. **Concurrence suppression** : `signOutEverywhere()` déplacé avant la collecte, seconde passe `list()`/`remove()` après `deleteUser()` ; test e2e P3.4 rejoué sans régression.
+4. **Route et aperçu** : zod sur le champ `file`, 429 avec `mediaUpload.error.tooManyRequests`, `cacheControl: '0'`, `referrerPolicy="no-referrer"`, allowlist d'origine et de chemin signé, reprise d'erreur avec bouton 44 px, `type-meta`, plus de `disabled` pendant l'envoi, `loading="lazy"`.
+5. **Preuves ajoutées** : `tests/media-upload-route.test.ts` (POST réel 200/413/413 flux/429/403), `tests/media-upload-lifecycle.test.ts` (205 objets, noms hostiles, échec fermé, filtre de propriété), spies `console` sur l'upload distant, fixture AST exerçant les deux chaînes de garde, assertion des en-têtes `next.config.ts`. ADR-013 mise à jour en conséquence (§1, §4–6, §9, §Vérification), sans changer le périmètre ni les arbitrages humains.
+
+- **Réserves non bloquantes consignées :** (1) icône 16 px du bloc d'erreur non ajoutée : le message n'est jamais porté par la seule couleur, la forme et le libellé suffisent en l'état ; dette P6 ; (2) repli « 3600 segundos » si le serveur omet le compteur : la route émet toujours 3600, chemin non atteint en pratique ; (3) CSP distante absente, préexistante et hors périmètre P4.5 ; (4) multi-pages AVIF non fixture (le garde `pages > 1` et `animated: false` restent vérifiés par le code et la garde AST) ; (5) relecture PT-AO humaine toujours ouverte, déjà journalisée ; (6) avertissements `headers` + `output: export` sur le build mobile, préexistants.
+
+### Rejeu intégral après corrections (2026-11-29)
+
+| Contrôle | Résultat |
+|---|---|
+| `npm run format:check` / `npm run lint` / `npm run typecheck` | conforme / 0 erreur / 0 erreur |
+| `npm test` | **240/240** (24 fichiers ; baseline P4.4 205 + 35 tests P4.5) |
+| `npm run test:rls` | **46/46** (5 fichiers, dont le test distant réel) |
+| `npm run test:e2e` | **38/38**, 6,3 min, 1 seul run, 0 retry |
+| `npm run build:web` / `npm run check:bundles:web` | exit 0, 119 pages, route `/api/media/upload` présente ; garde 21 fichiers JS, 0 occurrence interdite |
+| `npm run build:mobile` / `npm run check:bundles:mobile` | exit 0, 29 pages, aucun POST d'upload ; garde 20 fichiers, 0 occurrence |
+| `npm run secrets` / `npm run audit` | `no leaks found` (68 commits, 2,29 Mo) / `found 0 vulnerabilities` |
+| `git diff --check` | 0 erreur (avertissements LF→CRLF uniquement) |
+| `supabase db push --remote --dry-run --skip-vault` / `supabase migration list --remote` | `{"upToDate":true,"dryRun":true,"migrations":[]}` / **11/11** inchangé |
+
+- **État avant verdict :** `IN_PROGRESS`. Aucun `DONE` écrit par le constructeur. Un `verifier` indépendant, absent des trois revues ci-dessus, est mandaté pour rejouer et statuer ; le `DONE` ne sera consigné que sur un verdict `VALIDÉ`.

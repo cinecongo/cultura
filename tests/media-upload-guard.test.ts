@@ -80,6 +80,41 @@ function textOf(source: ts.SourceFile): string {
   return source.getFullText();
 }
 
+type Candidate = { readonly file: string; readonly source: ts.SourceFile };
+const candidates = (files: readonly string[]): Candidate[] =>
+  files.map((file) => ({ file, source: parse(file) }));
+
+/** Chaîne complète : la fixture l'exerce exactement comme le garde réel. */
+function clientImportViolations(items: readonly Candidate[]): string[] {
+  return items
+    .filter(({ file }) => file !== PIPELINE && /\.(ts|tsx)$/.test(file))
+    .filter(
+      ({ source }) =>
+        isClient(source) &&
+        (imports(source, '@/lib/media/upload') || imports(source, '@/lib/auth/clients')),
+    )
+    .map(({ file }) => relative(ROOT, file).replaceAll('\\', '/'));
+}
+
+function webOnlyViolations(items: readonly Candidate[]): string[] {
+  return items
+    .filter(({ file }) => /\.(ts|tsx)$/.test(file))
+    .filter(({ file, source }) => {
+      if (file.endsWith('.mobile.tsx')) {
+        if (imports(source, '@/components/media/image-upload-field.web')) return true;
+        if (importsNamed(source, 'mediaUploadEndpoint')) return true;
+      }
+      return (
+        file !== FIELD &&
+        file !== join(SRC, 'lib', 'platform', 'routes.ts') &&
+        file !== join(SRC, 'lib', 'platform', 'index.ts') &&
+        /\.tsx$/.test(file) &&
+        textOf(source).includes("'/api/media/upload'")
+      );
+    })
+    .map(({ file }) => relative(ROOT, file).replaceAll('\\', '/'));
+}
+
 describe('garde AST de l’upload (P4.5)', () => {
   it('garde le pipeline côté serveur, sans réseau ni journalisation', () => {
     const source = parse(PIPELINE);
@@ -91,38 +126,11 @@ describe('garde AST de l’upload (P4.5)', () => {
   });
 
   it('interdit à tout composant client d’importer le pipeline ou le client de service', () => {
-    const violations = files
-      .filter((file) => file !== PIPELINE && /\.(ts|tsx)$/.test(file))
-      .filter((file) => {
-        const source = parse(file);
-        return (
-          isClient(source) &&
-          (imports(source, '@/lib/media/upload') || imports(source, '@/lib/auth/clients'))
-        );
-      })
-      .map((file) => relative(ROOT, file));
-    expect(violations.join('\n')).toBe('');
+    expect(clientImportViolations(candidates(files)).join('\n')).toBe('');
   });
 
   it('réserve le composant d’aperçu au web et l’endpoint aux handlers web', () => {
-    const violations = files
-      .filter((file) => /\.(ts|tsx)$/.test(file))
-      .filter((file) => {
-        if (file.endsWith('.mobile.tsx')) {
-          const source = parse(file);
-          if (imports(source, '@/components/media/image-upload-field.web')) return true;
-          if (importsNamed(source, 'mediaUploadEndpoint')) return true;
-        }
-        return (
-          file !== FIELD &&
-          file !== join(SRC, 'lib', 'platform', 'routes.ts') &&
-          file !== join(SRC, 'lib', 'platform', 'index.ts') &&
-          /\.(tsx)$/.test(file) &&
-          textOf(parse(file)).includes("'/api/media/upload'")
-        );
-      })
-      .map((file) => relative(ROOT, file));
-    expect(violations.join('\n')).toBe('');
+    expect(webOnlyViolations(candidates(files)).join('\n')).toBe('');
   });
 
   it('détecte réellement une violation (les gardes précédentes ne sont pas vides)', () => {
@@ -136,9 +144,16 @@ describe('garde AST de l’upload (P4.5)', () => {
       true,
       ts.ScriptKind.TSX,
     );
-    expect(isClient(fixture)).toBe(true);
-    expect(imports(fixture, '@/lib/media/upload')).toBe(true);
-    expect(importsNamed(fixture, 'mediaUploadEndpoint')).toBe(true);
-    expect(textOf(fixture)).toContain("'/api/media/upload'");
+    const item = [{ file: join(ROOT, 'tests', '__fixture_upload__.tsx'), source: fixture }];
+    expect(clientImportViolations(item)).toEqual(['tests/__fixture_upload__.tsx']);
+    expect(webOnlyViolations(item)).toEqual(['tests/__fixture_upload__.tsx']);
+  });
+
+  it('déclare les en-têtes no-store sur /api/media/:path*', () => {
+    const config = readFileSync(join(ROOT, 'next.config.ts'), 'utf8');
+    expect(config).toContain("source: '/api/media/:path*'");
+    const section = config.slice(config.indexOf("source: '/api/media/:path*'"));
+    expect(section.slice(0, 200)).toContain("'Cache-Control'");
+    expect(section.slice(0, 200)).toContain("'no-store'");
   });
 });

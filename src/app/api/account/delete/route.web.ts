@@ -1,5 +1,6 @@
 import {
   collectStoragePaths,
+  listUploadPaths,
   purgeAccountRateLimits,
   removeStorageObjects,
 } from '@/lib/account/data';
@@ -53,6 +54,10 @@ export async function POST(request: Request) {
       throw new AuthError(400, 'auth.account.delete.error.phrase');
     }
 
+    // Révoquer avant la collecte : aucun upload déjà en vol ne peut encore
+    // écrire un objet sous ce profil pendant la suppression (ADR-013 §9).
+    await signOutEverywhere();
+
     const paths = await collectStoragePaths(admin, profile.id, profile.email);
     await removeStorageObjects(admin, paths);
 
@@ -63,10 +68,14 @@ export async function POST(request: Request) {
     if (rpcError) throw new AuthError(400, 'auth.error.generic');
 
     await purgeAccountRateLimits(admin, profile);
-    await signOutEverywhere();
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(profile.id);
     if (deleteError) throw new AuthError(400, 'auth.error.generic');
+
+    // Dernière passe : une requête d'upload engagée avant la révocation peut
+    // avoir terminé son écriture entre la collecte et `deleteUser`.
+    const leftovers = await listUploadPaths(admin, profile.id);
+    await removeStorageObjects(admin, leftovers);
 
     return authJson({ status: 'deleted' });
   } catch (error) {

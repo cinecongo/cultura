@@ -15,8 +15,8 @@ export const MEDIA_FEEDBACK_KEYS: readonly (StringKey | PluralKey)[] = [
   'mediaUpload.error.generic',
   'mediaUpload.error.tooManyRequests',
   'auth.error.generic',
+  // Seul repli hors liste ADR : panne réseau détectée par le navigateur.
   'auth.error.offline',
-  'auth.error.retry',
 ];
 
 export function mediaFeedbackFrom(payload: unknown): MediaFeedback {
@@ -26,7 +26,7 @@ export function mediaFeedbackFrom(payload: unknown): MediaFeedback {
       : null;
   const key = MEDIA_FEEDBACK_KEYS.find((candidate) => candidate === raw);
   if (!key) return { key: 'auth.error.generic' };
-  if (key === 'mediaUpload.error.tooManyRequests' || key === 'auth.error.tooManyRequests') {
+  if (key === 'mediaUpload.error.tooManyRequests') {
     const count =
       typeof payload === 'object' && payload !== null && 'count' in payload
         ? (payload as { count: unknown }).count
@@ -37,8 +37,7 @@ export function mediaFeedbackFrom(payload: unknown): MediaFeedback {
 }
 
 export function mediaFeedbackText(locale: Locale, feedback: MediaFeedback): string {
-  return feedback.key === 'mediaUpload.error.tooManyRequests' ||
-    feedback.key === 'auth.error.tooManyRequests'
+  return feedback.key === 'mediaUpload.error.tooManyRequests'
     ? tp(locale, feedback.key as PluralKey, feedback.count ?? 3600)
     : t(locale, feedback.key as StringKey);
 }

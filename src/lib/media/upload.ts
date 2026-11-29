@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 
 import { AuthError } from '@/lib/auth/errors';
+import { isUuid } from '@/lib/ids';
 
 import {
   isImageMimeType,
@@ -20,8 +21,8 @@ import {
  *
  * Fonction pure : aucun accès réseau, aucun nom de fichier client, aucune
  * journalisation. Le MIME déclaré n'est qu'une indication ; la décision est
- * prise sur les octets (magic bytes), puis confirmée sur les métadonnées
- * libvips et sur la sortie WebP elle-même.
+ * prise sur les octets (magic bytes et encadrement complet), puis confirmée
+ * sur les métadonnées libvips et sur la sortie WebP elle-même.
  */
 
 export type PreparedImage = {
@@ -30,19 +31,23 @@ export type PreparedImage = {
   readonly height: number;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const QUALITIES = [82, 74, 66, 58] as const;
 
 function startsWith(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {
-  if (offset + expected.length > bytes.length) return false;
+  if (offset < 0 || offset + expected.length > bytes.length) return false;
   return expected.every((byte, index) => bytes[offset + index] === byte);
 }
 
 function ascii(bytes: Uint8Array, offset: number, expected: string): boolean {
+  if (offset < 0 || offset + expected.length > bytes.length) return false;
   for (let index = 0; index < expected.length; index += 1) {
     if (bytes[offset + index] !== expected.charCodeAt(index)) return false;
   }
   return true;
+}
+
+function viewOf(bytes: Uint8Array): DataView {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
 /** Empreinte binaire stricte, avant tout décodage par libvips. */
@@ -57,6 +62,46 @@ function matchesSignature(bytes: Uint8Array, mime: ImageMimeType): boolean {
     case 'image/avif':
       return ascii(bytes, 4, 'ftyp') && (ascii(bytes, 8, 'avif') || ascii(bytes, 8, 'avis'));
   }
+}
+
+/**
+ * Refuse tout octet ajouté après la fin du format : un polyglotte JPEG/HTML
+ * n'est pas « neutralisé » puis réencodé, il est rejeté (ADR-013 §1).
+ */
+function hasExactFraming(bytes: Uint8Array, mime: ImageMimeType): boolean {
+  switch (mime) {
+    case 'image/png':
+      return startsWith(
+        bytes,
+        bytes.length - 12,
+        [0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82],
+      );
+    case 'image/jpeg':
+      return (
+        bytes.length >= 4 && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9
+      );
+    case 'image/webp': {
+      if (!matchesSignature(bytes, mime)) return false;
+      return viewOf(bytes).getUint32(4, true) === bytes.length - 8;
+    }
+    case 'image/avif': {
+      const view = viewOf(bytes);
+      let offset = 0;
+      let sawMeta = false;
+      while (offset + 8 <= bytes.length) {
+        const size = view.getUint32(offset);
+        if (size < 8 || offset + size > bytes.length) return false;
+        if (ascii(bytes, offset + 4, 'meta')) sawMeta = true;
+        offset += size;
+      }
+      return offset === bytes.length && sawMeta;
+    }
+  }
+}
+
+function matchesDecodedFormat(mime: ImageMimeType, format: string | undefined): boolean {
+  if (mime === 'image/avif') return format === 'avif' || format === 'heif';
+  return format === mime.slice('image/'.length);
 }
 
 function invalidType(): AuthError {
@@ -81,7 +126,9 @@ export async function prepareImage(input: {
     throw new AuthError(413, 'mediaUpload.error.tooLarge');
   }
   if (!isImageMimeType(declaredType)) throw invalidType();
-  if (!matchesSignature(bytes, declaredType)) throw malformed();
+  if (!matchesSignature(bytes, declaredType) || !hasExactFraming(bytes, declaredType)) {
+    throw malformed();
+  }
 
   const options = {
     limitInputPixels: MAX_IMAGE_PIXELS,
@@ -101,22 +148,31 @@ export async function prepareImage(input: {
     source.width < 1 ||
     source.height < 1 ||
     source.width * source.height > MAX_IMAGE_PIXELS ||
+    !matchesDecodedFormat(declaredType, source.format) ||
     (source.pages !== undefined && source.pages > 1)
   ) {
     throw malformed();
   }
 
+  // Un seul décodage : chaque palier de qualité clone le pipeline déjà ouvert.
+  const pipeline = (() => {
+    try {
+      return sharp(bytes, options).rotate().resize({
+        width: MAX_IMAGE_EDGE,
+        height: MAX_IMAGE_EDGE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+    } catch {
+      throw malformed();
+    }
+  })();
+
   for (const quality of QUALITIES) {
     let result;
     try {
-      result = await sharp(bytes, options)
-        .rotate()
-        .resize({
-          width: MAX_IMAGE_EDGE,
-          height: MAX_IMAGE_EDGE,
-          fit: 'inside',
-          withoutEnlargement: true,
-        })
+      result = await pipeline
+        .clone()
         .webp({ quality, effort: 4 })
         .toBuffer({ resolveWithObject: true });
     } catch {
@@ -124,22 +180,19 @@ export async function prepareImage(input: {
     }
 
     const { data, info } = result;
+    const output = new Uint8Array(data);
     if (
       info.format !== 'webp' ||
       info.width < 1 ||
       info.height < 1 ||
       info.width > MAX_IMAGE_EDGE ||
       info.height > MAX_IMAGE_EDGE ||
-      !matchesSignature(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), 'image/webp')
+      !hasExactFraming(output, 'image/webp')
     ) {
       throw malformed();
     }
-    if (data.byteLength <= MAX_WEBP_BYTES) {
-      return {
-        bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-        width: info.width,
-        height: info.height,
-      };
+    if (output.byteLength <= MAX_WEBP_BYTES) {
+      return { bytes: output, width: info.width, height: info.height };
     }
   }
 
@@ -148,9 +201,9 @@ export async function prepareImage(input: {
 
 /**
  * Chemin du bucket : `{user_id}/{uuid}.webp`. Le préfixe vient de la session
- * relue en base (ADR-013 §3), jamais du nom de fichier reçu.
+ * relu en base (ADR-013 §3), jamais du nom de fichier reçu.
  */
 export function newStoragePath(userId: string): string {
-  if (!UUID.test(userId)) throw new AuthError(400, 'auth.error.generic');
+  if (!isUuid(userId)) throw new AuthError(400, 'auth.error.generic');
   return `${userId}/${randomUUID()}.webp`;
 }

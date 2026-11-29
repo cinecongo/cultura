@@ -1,4 +1,6 @@
-import { AuthError, tooManyRequests } from '@/lib/auth/errors';
+import { z } from 'zod';
+
+import { AuthError } from '@/lib/auth/errors';
 import { canAccessSpace, spaceAccessError } from '@/lib/auth/guard';
 import { authAdminClient } from '@/lib/auth/clients';
 import { authErrorResponse, authJson } from '@/lib/auth/http';
@@ -65,10 +67,11 @@ async function readBoundedFile(request: Request): Promise<File> {
   }
 
   const files = form.getAll('file');
-  if (files.length !== 1 || !(files[0] instanceof File)) {
+  const parsed = z.object({ file: z.instanceof(File) }).safeParse({ file: files[0] });
+  if (files.length !== 1 || !parsed.success) {
     throw new AuthError(400, 'mediaUpload.error.invalidType');
   }
-  return files[0];
+  return parsed.data.file;
 }
 
 /** Upload d'image pour aperçu immédiat (ADR-013). Aucune écriture en base. */
@@ -81,10 +84,10 @@ export async function POST(request: Request) {
     const profile = await currentProfile();
     if (!profile) throw spaceAccessError(null);
     if (!canAccessSpace(profile.role, 'actorSpace')) {
-      throw spaceAccessError(profile?.role ?? null);
+      throw spaceAccessError(profile.role);
     }
     if (!(await consumeRateLimit('mediaUpload', profile.id, UPLOAD_RATE_LIMIT, 3600))) {
-      throw tooManyRequests(3600);
+      throw new AuthError(429, 'mediaUpload.error.tooManyRequests', 3600);
     }
 
     const file = await readBoundedFile(request);
@@ -97,7 +100,8 @@ export async function POST(request: Request) {
     const admin = authAdminClient();
     const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, image.bytes, {
       contentType: 'image/webp',
-      cacheControl: '3600',
+      // L'URL signée expire dans 5 min : l'objet ne doit pas être mis en cache.
+      cacheControl: '0',
       upsert: false,
     });
     if (uploadError) throw new AuthError(400, 'auth.error.generic');

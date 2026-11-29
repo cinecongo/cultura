@@ -134,9 +134,33 @@ describe('pipeline d’image WebP (P4.5)', () => {
     const polyglot = new Uint8Array(jpeg.byteLength + 80);
     polyglot.set(jpeg, 0);
     polyglot.set(new Uint8Array(Buffer.from('<script>alert(1)</script>')), jpeg.byteLength);
-    const image = await prepareImage({ bytes: polyglot, declaredType: 'image/jpeg' });
-    expect(Buffer.from(image.bytes.slice(0, 4)).toString('ascii')).toBe('RIFF');
-    expect(Buffer.concat([Buffer.from(image.bytes)]).toString('utf8')).not.toContain('<script');
+    await expect(
+      prepareImage({ bytes: polyglot, declaredType: 'image/jpeg' }),
+    ).rejects.toMatchObject({ key: 'mediaUpload.error.malformed' });
+  });
+
+  it('refuse tout octet ajouté après la fin déclarée du format', async () => {
+    const cases: readonly [Uint8Array, string][] = [
+      [await encoded('image/png'), 'image/png'],
+      [await encoded('image/webp'), 'image/webp'],
+      [await avif(), 'image/avif'],
+    ];
+    for (const [bytes, declaredType] of cases) {
+      const appended = new Uint8Array(bytes.byteLength + 4);
+      appended.set(bytes, 0);
+      appended.set(new Uint8Array(Buffer.from('<bgt')), bytes.byteLength);
+      await expect(prepareImage({ bytes: appended, declaredType })).rejects.toMatchObject({
+        key: 'mediaUpload.error.malformed',
+      });
+    }
+  });
+
+  it('refuse un WebP tronqué : la taille RIFF ne correspond pas aux octets', async () => {
+    const webp = await encoded('image/webp');
+    const truncated = webp.slice(0, webp.byteLength - 8);
+    await expect(
+      prepareImage({ bytes: truncated, declaredType: 'image/webp' }),
+    ).rejects.toMatchObject({ key: 'mediaUpload.error.malformed' });
   });
 
   it('refuse une entrée au-dessus de 8 Mio sans décodage', async () => {
@@ -147,16 +171,12 @@ describe('pipeline d’image WebP (P4.5)', () => {
     });
   });
 
-  it('refuse une bombe de décompression (dimensions IHDR hors limite)', async () => {
-    // En-tête PNG valide : signature + IHDR annonçant 20 000 × 20 000 pixels.
-    const bytes = new Uint8Array(33);
-    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-    const view = new DataView(bytes.buffer);
-    view.setUint32(8, 13);
-    bytes.set(new Uint8Array(Buffer.from('IHDR')), 12);
-    view.setUint32(16, 20_000);
-    view.setUint32(20, 20_000);
-    expect(20_000 * 20_000).toBeGreaterThan(MAX_IMAGE_PIXELS);
+  it('refuse une bombe de décompression (PNG valide de 16 Mpx)', async () => {
+    // PNG parfaitement formé, mais 4000 × 4000 = 16 Mpx > 12 Mpx : le garde
+    // `limitInputPixels` est seul en cause, pas la structure du fichier.
+    const bytes = await encoded('image/png', 4000, 4000);
+    const metadata = await sharp(bytes).metadata();
+    expect((metadata.width ?? 0) * (metadata.height ?? 0)).toBeGreaterThan(MAX_IMAGE_PIXELS);
 
     let caught: unknown = null;
     try {
@@ -207,7 +227,7 @@ describe('en-têtes de la route média (ADR-013 §7)', () => {
     const responses = [
       authJson({ ok: true }),
       authErrorResponse(new AuthError(413, 'mediaUpload.error.tooLarge')),
-      authErrorResponse(new AuthError(429, 'auth.error.tooManyRequests', 3600)),
+      authErrorResponse(new AuthError(429, 'mediaUpload.error.tooManyRequests', 3600)),
     ];
     for (const response of responses) {
       expect(response.headers.get('cache-control')).toBe('no-store');

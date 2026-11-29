@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { listUploadPaths, purgeAccountRateLimits, removeStorageObjects } from '@/lib/account/data';
 import { rateLimitKey } from '@/lib/auth/rate-limit';
@@ -35,6 +35,10 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 const BUCKET = 'cultura-media';
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('upload réel et cycle de vie (P4.5)', () => {
   it('téléverse un WebP, signe l’aperçu, puis ne laisse aucun reliquat', async () => {
     const admin = createClient<Database>(url, serviceKey, {
@@ -48,10 +52,14 @@ describe('upload réel et cycle de vie (P4.5)', () => {
       .webp()
       .toBuffer();
 
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     try {
       const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, {
         contentType: 'image/webp',
-        cacheControl: '3600',
+        cacheControl: '0',
         upsert: false,
       });
       expect(uploaded.error).toBeNull();
@@ -63,6 +71,9 @@ describe('upload réel et cycle de vie (P4.5)', () => {
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toContain('image/webp');
       expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      expect(log).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
 
       const listed = await listUploadPaths(admin, userId);
       expect(listed).toContain(path);

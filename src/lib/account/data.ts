@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AuthError } from '@/lib/auth/errors';
 import { getPublicEnv } from '@/lib/env';
+import { isUuid } from '@/lib/ids';
 import { rateLimitKey } from '@/lib/auth/rate-limit';
 import type { Database } from '@/lib/supabase/types';
 
@@ -211,32 +212,68 @@ export async function collectAccountData(
 
 /**
  * P4.5 : les objets créés par l'upload d'aperçu ne sont pas référencés en base.
- * On les retrouve par listing serveur sous le préfixe du compte, avec une borne
- * de pagination, puis on les renvoie par le même normaliseur que les colonnes.
+ * On les retrouve par listing serveur sous le préfixe du compte. Toute erreur
+ * de listing, comme toute pagination tronquée, fait échouer la suppression :
+ * mieux vaut un compte non supprimé qu'un objet orphelin définitif.
  */
+const LIST_PAGE_SIZE = 200;
+const LIST_MAX_PAGES = 50;
+
 export async function listUploadPaths(admin: AccountAdmin, userId: string): Promise<string[]> {
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) return [];
+  if (!isUuid(userId)) throw new AuthError(400, 'auth.error.generic');
   const prefix = `${userId}/`;
-  const page_size = 200;
   const found: string[] = [];
 
-  for (let page = 0; page < 50; page += 1) {
+  for (let page = 0; page < LIST_MAX_PAGES; page += 1) {
     const { data, error } = await admin.storage.from(BUCKET).list(prefix, {
-      limit: page_size,
-      offset: page * page_size,
+      limit: LIST_PAGE_SIZE,
+      offset: page * LIST_PAGE_SIZE,
       sortBy: { column: 'name', order: 'asc' },
     });
-    if (error || !data || data.length === 0) break;
+    if (error) throw new AuthError(400, 'auth.error.generic');
+    if (!data || data.length === 0) break;
 
     for (const item of data) {
+      if (typeof item.name !== 'string') continue;
       const candidate = `${prefix}${item.name}`;
-      if (!candidate.startsWith(prefix)) continue;
       const normalized = normalizeStoragePath(candidate);
-      if (normalized !== null && normalized.startsWith(prefix)) found.push(normalized);
+      // Égalité stricte : un nom qui contient `/`, `..`, `?` ou un échappement
+      // n'est jamais accepté comme chemin d'un objet du compte.
+      if (normalized !== candidate || !normalized.startsWith(prefix)) continue;
+      found.push(normalized);
     }
-    if (data.length < page_size) break;
+    if (data.length < LIST_PAGE_SIZE) break;
+    if (page === LIST_MAX_PAGES - 1) throw new AuthError(400, 'auth.error.generic');
   }
-  return found;
+  return [...new Set(found)];
+}
+
+/**
+ * Un chemin lu dans une colonne n'est supprimé que s'il appartient au compte :
+ * préfixe du profil ou identifiant d'une fiche / annonce / événement possédé.
+ * Le client ne peut donc pas faire supprimer l'objet d'un tiers en injectant
+ * son chemin dans `liens` ou `donnees` via PostgREST (ADR-013 §9).
+ */
+export function filterOwnedStoragePaths(
+  paths: readonly string[],
+  owner: {
+    readonly userId: string;
+    readonly ficheIds: readonly unknown[];
+    readonly annonceIds: readonly unknown[];
+    readonly eventIds: readonly unknown[];
+  },
+): string[] {
+  if (!isUuid(owner.userId)) return [];
+  const ids = (values: readonly unknown[]) =>
+    values.filter((value): value is string => typeof value === 'string' && isUuid(value));
+  const prefixes = [
+    `${owner.userId}/`,
+    `users/${owner.userId}/`,
+    ...ids(owner.ficheIds).map((id) => `acteurs/${id}/`),
+    ...ids(owner.annonceIds).map((id) => `annonces/${id}/`),
+    ...ids(owner.eventIds).map((id) => `events/${id}/`),
+  ];
+  return paths.filter((path) => prefixes.some((prefix) => path.startsWith(prefix)));
 }
 
 /** Chemins exacts à supprimer du bucket privé avant la suppression SQL. */
@@ -248,7 +285,7 @@ export async function collectStoragePaths(
   const data = await collectAccountData(admin, userId, email);
   const { NEXT_PUBLIC_SUPABASE_URL } = getPublicEnv();
   const allowedOrigin = new URL(NEXT_PUBLIC_SUPABASE_URL).origin;
-  const fromColumns = pathsFromCandidates(
+  const columns = pathsFromCandidates(
     [
       (data.profile as Row).photo,
       ...(data.fiches as Row[]).flatMap((fiche) => [fiche.photo, fiche.liens]),
@@ -257,6 +294,12 @@ export async function collectStoragePaths(
     ],
     allowedOrigin,
   );
+  const fromColumns = filterOwnedStoragePaths(columns, {
+    userId,
+    ficheIds: (data.fiches as Row[]).map((fiche) => fiche.id),
+    annonceIds: (data.annoncesCulturelles as Row[]).map((annonce) => annonce.id),
+    eventIds: (data.evenements as Row[]).map((event) => event.id),
+  });
   const fromUploads = await listUploadPaths(admin, userId);
   return [...new Set([...fromColumns, ...fromUploads])];
 }
