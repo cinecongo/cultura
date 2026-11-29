@@ -395,6 +395,23 @@ export const fr = {
   'media.embed.youtube': 'Intégration YouTube',
   'media.embed.spotify': 'Intégration Spotify',
 
+  'mediaUpload.label': 'Image',
+  'mediaUpload.hint': 'Formats : WebP, PNG, JPEG ou AVIF. Jusqu’à 8 Mo.',
+  'mediaUpload.change': 'Choisir une autre image',
+  'mediaUpload.preview.alt': 'Aperçu de l’image choisie',
+  'mediaUpload.state.uploading': 'Préparation de l’image…',
+  'mediaUpload.state.done': 'Image prête.',
+  'mediaUpload.error.title': 'Impossible de préparer l’image.',
+  'mediaUpload.error.retry': 'Réessayer',
+  'mediaUpload.error.invalidType': 'Choisissez un fichier WebP, PNG, JPEG ou AVIF.',
+  'mediaUpload.error.tooLarge': 'L’image est trop grande. Choisissez un fichier de 8 Mo maximum.',
+  'mediaUpload.error.malformed': 'Le fichier n’est pas une image valide.',
+  'mediaUpload.error.generic': 'Réessayez plus tard.',
+  'mediaUpload.error.tooManyRequests': {
+    one: 'Trop d’envois. Réessayez dans {count} seconde.',
+    other: 'Trop d’envois. Réessayez dans {count} secondes.',
+  } satisfies PluralMessage,
+
   'meta.signup.title': 'Créer un compte — Cultura',
   'meta.signup.description': "Créez votre compte et suivez l'agenda culturel de l'Angola.",
   'meta.signin.title': 'Se connecter — Cultura',

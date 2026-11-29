@@ -384,6 +384,23 @@ export const en = {
   'media.embed.youtube': 'YouTube embed',
   'media.embed.spotify': 'Spotify embed',
 
+  'mediaUpload.label': 'Image',
+  'mediaUpload.hint': 'Formats: WebP, PNG, JPEG or AVIF. Up to 8 MB.',
+  'mediaUpload.change': 'Choose another image',
+  'mediaUpload.preview.alt': 'Preview of the chosen image',
+  'mediaUpload.state.uploading': 'Preparing the image…',
+  'mediaUpload.state.done': 'Image ready.',
+  'mediaUpload.error.title': 'The image could not be prepared.',
+  'mediaUpload.error.retry': 'Try again',
+  'mediaUpload.error.invalidType': 'Choose a WebP, PNG, JPEG or AVIF file.',
+  'mediaUpload.error.tooLarge': 'The image is too large. Choose a file up to 8 MB.',
+  'mediaUpload.error.malformed': 'The file is not a valid image.',
+  'mediaUpload.error.generic': 'Try again later.',
+  'mediaUpload.error.tooManyRequests': {
+    one: 'Too many uploads. Try again in {count} second.',
+    other: 'Too many uploads. Try again in {count} seconds.',
+  } satisfies PluralMessage,
+
   'meta.signup.title': 'Create account — Cultura',
   'meta.signup.description': 'Create your account and follow Angola’s cultural agenda.',
   'meta.signin.title': 'Sign in — Cultura',

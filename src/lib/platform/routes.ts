@@ -1,5 +1,8 @@
 import { isLocale, type Locale } from '@/lib/i18n/locale';
 
+/** Endpoint de l'upload d'aperçu (P4.5) : une seule source de vérité. */
+export const mediaUploadEndpoint = '/api/media/upload';
+
 /**
  * Routes canoniques, une seule source de vérité (ADR-001 §5).
  *

@@ -393,6 +393,23 @@ export const pt = {
   'media.embed.youtube': 'Integração YouTube',
   'media.embed.spotify': 'Integração Spotify',
 
+  'mediaUpload.label': 'Imagem',
+  'mediaUpload.hint': 'Formatos: WebP, PNG, JPEG ou AVIF. Até 8 MB.',
+  'mediaUpload.change': 'Escolher outra imagem',
+  'mediaUpload.preview.alt': 'Pré-visualização da imagem escolhida',
+  'mediaUpload.state.uploading': 'A preparar a imagem…',
+  'mediaUpload.state.done': 'Imagem pronta.',
+  'mediaUpload.error.title': 'Não foi possível preparar a imagem.',
+  'mediaUpload.error.retry': 'Tentar novamente',
+  'mediaUpload.error.invalidType': 'Escolham um ficheiro WebP, PNG, JPEG ou AVIF.',
+  'mediaUpload.error.tooLarge': 'A imagem é demasiado grande. Escolham um ficheiro até 8 MB.',
+  'mediaUpload.error.malformed': 'O ficheiro não é uma imagem válida.',
+  'mediaUpload.error.generic': 'Tentem novamente mais tarde.',
+  'mediaUpload.error.tooManyRequests': {
+    one: 'Demasiados envios. Tentem novamente em {count} segundo.',
+    other: 'Demasiados envios. Tentem novamente em {count} segundos.',
+  } satisfies PluralMessage,
+
   'meta.signup.title': 'Criar conta — Cultura',
   'meta.signup.description': 'Criem a vossa conta e sigam a agenda cultural de Angola.',
   'meta.signin.title': 'Entrar — Cultura',

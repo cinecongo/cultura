@@ -42,6 +42,11 @@ const config: NextConfig = {
         source: '/api/auth/:path*',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],
       },
+      {
+        // P4.5 : l'URL signée d'aperçu est une capacité au porteur, jamais mise en cache.
+        source: '/api/media/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
     ];
   },
   /*

@@ -9,7 +9,7 @@ import { getPublicEnv } from '@/lib/env';
 import { rateLimitKey } from '@/lib/auth/rate-limit';
 import type { Database } from '@/lib/supabase/types';
 
-type AccountAdmin = SupabaseClient<Database, 'public'>;
+export type AccountAdmin = SupabaseClient<Database, 'public'>;
 type Row = Record<string, unknown>;
 
 const BUCKET = 'cultura-media';
@@ -36,10 +36,12 @@ function idsOf(rows: readonly { id: string }[]): string[] {
 }
 
 /**
- * Chemins d'objets capturés dans les colonnes, jamais par listing du bucket.
+ * Chemins d'objets capturés dans les colonnes.
  *
- * `allowedOrigin` est obligatoire : une URL absolue n'est acceptée que si son
- * hôte est celui du projet Supabase. Sans lui, aucune URL absolue n'est traitée.
+ * Depuis P4.5 (ADR-013 §9), les images téléversées ne sont pas référencées en
+ * base : `collectStoragePaths()` complète donc cette liste par un listing
+ * serveur du bucket sous le préfixe du compte. `allowedOrigin` reste obligatoire
+ * pour toute URL absolue : sans lui, aucune URL absolue n'est traitée.
  */
 export function normalizeStoragePath(value: string, allowedOrigin?: string): string | null {
   let raw = value.trim();
@@ -207,6 +209,36 @@ export async function collectAccountData(
   };
 }
 
+/**
+ * P4.5 : les objets créés par l'upload d'aperçu ne sont pas référencés en base.
+ * On les retrouve par listing serveur sous le préfixe du compte, avec une borne
+ * de pagination, puis on les renvoie par le même normaliseur que les colonnes.
+ */
+export async function listUploadPaths(admin: AccountAdmin, userId: string): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return [];
+  const prefix = `${userId}/`;
+  const page_size = 200;
+  const found: string[] = [];
+
+  for (let page = 0; page < 50; page += 1) {
+    const { data, error } = await admin.storage.from(BUCKET).list(prefix, {
+      limit: page_size,
+      offset: page * page_size,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+    if (error || !data || data.length === 0) break;
+
+    for (const item of data) {
+      const candidate = `${prefix}${item.name}`;
+      if (!candidate.startsWith(prefix)) continue;
+      const normalized = normalizeStoragePath(candidate);
+      if (normalized !== null && normalized.startsWith(prefix)) found.push(normalized);
+    }
+    if (data.length < page_size) break;
+  }
+  return found;
+}
+
 /** Chemins exacts à supprimer du bucket privé avant la suppression SQL. */
 export async function collectStoragePaths(
   admin: AccountAdmin,
@@ -216,7 +248,7 @@ export async function collectStoragePaths(
   const data = await collectAccountData(admin, userId, email);
   const { NEXT_PUBLIC_SUPABASE_URL } = getPublicEnv();
   const allowedOrigin = new URL(NEXT_PUBLIC_SUPABASE_URL).origin;
-  return pathsFromCandidates(
+  const fromColumns = pathsFromCandidates(
     [
       (data.profile as Row).photo,
       ...(data.fiches as Row[]).flatMap((fiche) => [fiche.photo, fiche.liens]),
@@ -225,6 +257,8 @@ export async function collectStoragePaths(
     ],
     allowedOrigin,
   );
+  const fromUploads = await listUploadPaths(admin, userId);
+  return [...new Set([...fromColumns, ...fromUploads])];
 }
 
 export async function removeStorageObjects(admin: AccountAdmin, paths: readonly string[]) {
@@ -248,6 +282,7 @@ export async function purgeAccountRateLimits(
     rateLimitKey('accountDelete', profile.id),
     rateLimitKey('annonce', profile.id),
     rateLimitKey('evenement', profile.id),
+    rateLimitKey('mediaUpload', profile.id),
     dbKey('annonce'),
     dbKey('evenement'),
   ];

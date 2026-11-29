@@ -28,6 +28,8 @@
 | sortie musicale | lançamento musical | music release | |
 | mise en avant | destaque | featured | Sponsorisé le cas échéant. |
 | source publique | fonte pública | public source | URL obligatoire pour le contenu équipe. |
+| image téléversée | imagem carregada | uploaded image | P4.5 : fichier converti en WebP dans le bucket privé, jamais une image fabriquée. |
+| aperçu | pré-visualização | preview | P4.5 : image montrée immédiatement après l'envoi, via URL signée courte. |
 | seuil de lancement | limiar de lançamento | launch threshold | Configurable en base (50 par défaut). |
 | acteur actif | agente ativo | active cultural professional | ≥ 1 contenu publié sur 90 jours (à confirmer). |
 | vérifié | verificado | verified | Badge admin uniquement. |
