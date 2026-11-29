@@ -372,8 +372,9 @@ test('la création publique est limitée à 5 signalements par fenêtre', async 
   const context = await browser.newContext({ baseURL: BASE_URL, locale: 'pt-PT' });
   try {
     await context.setExtraHTTPHeaders({ 'x-forwarded-for': ip });
-    // Séquentiel : la RPC de limitation lit puis incrémente sans verrou, donc
-    // l'envoi simultané laisserait passer toutes les tentatives d'un coup.
+    // Séquentiel : ce scénario prouve le seuil 5 / 600 s en développement.
+    // L'atomicité sous requêtes parallèles est prouvée par
+    // tests/rls/rate-limit.test.ts (ADR-017).
     const responses = [];
     for (let i = 0; i < 7; i += 1) {
       responses.push(
