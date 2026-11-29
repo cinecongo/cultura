@@ -91,6 +91,7 @@ export function tp(
 export {
   formatDate,
   formatDateRange,
+  formatDateTime,
   formatHour,
   formatKz,
   formatNumber,

@@ -3,6 +3,7 @@ import 'server-only';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { decideSpaceAccess, guardSpaceLocale, type RoleSpace } from '@/lib/auth/guard';
 import { isLocale, t, type Locale } from '@/lib/i18n';
@@ -77,8 +78,16 @@ function refused(locale: Locale, space: RoleSpace) {
   );
 }
 
-/** Fabrique de page protégée : la décision est prise côté serveur avant tout rendu. */
-export function spacePage(space: RoleSpace, segment: string) {
+/**
+ * Fabrique de page protégée : la décision est prise côté serveur avant tout
+ * rendu. `allowedContent` n'est jamais évalué pour un visiteur refusé ; c'est
+ * le point d'insertion d'un écran de l'espace (P5.1 pour `adminSpace`).
+ */
+export function spacePage(
+  space: RoleSpace,
+  segment: string,
+  allowedContent?: (locale: Locale) => ReactNode,
+) {
   return async function Page({ params }: PageProps) {
     const { locale: rawLocale } = await params;
     const locale = guardSpaceLocale(rawLocale, segment, space);
@@ -100,7 +109,11 @@ export function spacePage(space: RoleSpace, segment: string) {
         title={t(locale, copy.titleKey)}
         lead={t(locale, copy.leadKey)}
       >
-        <div data-space-content={space} aria-hidden="true" className="hidden" />
+        {allowedContent ? (
+          allowedContent(locale)
+        ) : (
+          <div data-space-content={space} aria-hidden="true" className="hidden" />
+        )}
       </AuthShell>
     );
   };

@@ -70,6 +70,26 @@ export function formatDate(locale: Locale, date: Date): string {
   return dateFormatter(locale).format(date);
 }
 
+/** Jonction date/heure : déjà centralisée ici, comme `composeClock`. */
+function composeDateTime(locale: Locale, date: string, time: string): string {
+  const separator = ((): string => {
+    switch (locale) {
+      case 'pt':
+        return ' às ';
+      case 'fr':
+        return ' à ';
+      case 'en':
+        return ' at ';
+    }
+  })();
+  return `${date}${separator}${time}`;
+}
+
+/** « 24 de novembro de 2026 às 18h00 » : horodatage complet et localisé. */
+export function formatDateTime(locale: Locale, date: Date): string {
+  return composeDateTime(locale, formatDate(locale, date), formatTime(locale, date));
+}
+
 /** Plage de dates, ponctuation fournie par `Intl` pour chaque langue. */
 export function formatDateRange(locale: Locale, start: Date, end: Date): string {
   const formatter = dateFormatter(locale);

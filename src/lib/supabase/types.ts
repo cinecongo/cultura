@@ -2262,6 +2262,15 @@ export type Database = {
           ville: string;
         }[];
       };
+      moderate_content: {
+        Args: {
+          p_action: string;
+          p_content_id: string;
+          p_content_type: string;
+          p_motif?: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;
