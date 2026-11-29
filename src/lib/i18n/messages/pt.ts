@@ -230,6 +230,16 @@ export const pt = {
   'meta.actorCreate.title': 'Criar a minha fiche — Cultura',
   'meta.actorCreate.description': 'Criem a fiche do vosso agente cultural na agenda de Angola.',
 
+  // P4.6 : avantages rappelés à la création d'annonce et d'événement (cahier §3.3).
+  'actor.benefits.title': 'Porquê publicar na Cultura?',
+  'actor.benefits.benefit1': 'O vosso evento entra na agenda nacional, ao lado de todos os outros.',
+  'actor.benefits.benefit2':
+    'A vossa fiche aparece no Google quando o público procura o vosso nome.',
+  'actor.benefits.benefit3':
+    'A vossa fiche torna-se um perfil verificado, estruturado e profissional.',
+  'actor.benefits.benefit4':
+    'O público descobre o vosso trabalho mesmo sem vos seguir nas redes sociais.',
+
   'annonceCreate.create.title': 'Criar anúncio cultural',
   'annonceCreate.create.lead':
     'Escolham um formato: os campos pedidos mudam. O anúncio será analisado antes de aparecer na agenda.',

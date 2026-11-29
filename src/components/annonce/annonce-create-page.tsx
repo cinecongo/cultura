@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 
+import { BenefitsNote } from '@/components/actor/benefits-note';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { canAccessSpace } from '@/lib/auth/guard';
 import { currentProfile } from '@/lib/auth/session';
@@ -70,6 +71,7 @@ export function annonceCreatePage(segment: string) {
         title={t(locale, 'annonceCreate.create.title')}
         lead={t(locale, 'annonceCreate.create.lead')}
       >
+        <BenefitsNote locale={locale} variant="publication" withRule={false} />
         {loadError || !acteurNom ? (
           <section className="mt-8 border-t border-line pt-8">
             <p role="alert" className="type-body text-terracotta-text">

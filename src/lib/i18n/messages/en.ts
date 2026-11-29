@@ -222,6 +222,14 @@ export const en = {
   'meta.actorCreate.title': 'Create my profile — Cultura',
   'meta.actorCreate.description': 'Create your cultural actor profile in the Angola events guide.',
 
+  // P4.6: benefits shown when creating an announcement or an event (brief §3.3).
+  'actor.benefits.title': 'Why publish on Cultura?',
+  'actor.benefits.benefit1': 'Your event joins the national agenda, alongside all the others.',
+  'actor.benefits.benefit2': 'Your profile appears on Google when people search for your name.',
+  'actor.benefits.benefit3': 'Your profile becomes verified, structured and professional.',
+  'actor.benefits.benefit4':
+    'People discover your work even if they do not follow you on social media.',
+
   'annonceCreate.create.title': 'Create a cultural announcement',
   'annonceCreate.create.lead':
     'Choose a format: the required fields change. The announcement will be reviewed before it appears in the agenda.',

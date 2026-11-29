@@ -231,6 +231,15 @@ export const fr = {
   'meta.actorCreate.description':
     'Créez la fiche de votre acteur culturel dans l’agenda de l’Angola.',
 
+  // P4.6 : avantages rappelés à la création d'annonce et d'événement (cahier §3.3).
+  'actor.benefits.title': 'Pourquoi publier sur Cultura ?',
+  'actor.benefits.benefit1':
+    'Votre événement rejoint l’agenda national, aux côtés de tous les autres.',
+  'actor.benefits.benefit2': 'Votre fiche apparaît sur Google quand le public cherche votre nom.',
+  'actor.benefits.benefit3': 'Votre fiche devient un profil vérifié, structuré et professionnel.',
+  'actor.benefits.benefit4':
+    'Le public découvre votre travail même sans vous suivre sur les réseaux sociaux.',
+
   'annonceCreate.create.title': 'Créer une annonce culturelle',
   'annonceCreate.create.lead':
     'Choisissez un format : les champs demandés changent. L’annonce sera examinée avant d’apparaître dans l’agenda.',

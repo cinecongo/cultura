@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
+import { BenefitsNote } from '@/components/actor/benefits-note';
 import { parseAuthCallbackFragment } from '@/lib/auth/callback-url';
 import { t, tp, type Locale, type PluralKey, type StringKey } from '@/lib/i18n';
 import { routePath } from '@/lib/platform';
@@ -375,19 +376,7 @@ export function AuthForm({ locale, mode }: { readonly locale: Locale; readonly m
         ) : null}
       </form>
 
-      {mode === 'signup' ? (
-        <section className="mt-12 border-t border-line pt-6">
-          <h2 className="type-h2 max-w-[64ch] text-ink">
-            {t(locale, 'auth.signup.benefitsTitle')}
-          </h2>
-          <ul className="type-body mt-4 list-disc space-y-2 pl-5 text-stone">
-            <li>{t(locale, 'auth.signup.benefit1')}</li>
-            <li>{t(locale, 'auth.signup.benefit2')}</li>
-            <li>{t(locale, 'auth.signup.benefit3')}</li>
-            <li>{t(locale, 'auth.signup.benefit4')}</li>
-          </ul>
-        </section>
-      ) : null}
+      {mode === 'signup' ? <BenefitsNote locale={locale} /> : null}
     </>
   );
 }
