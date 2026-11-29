@@ -474,6 +474,34 @@ export const pt = {
   'moderation.error.motifInterdit': 'Não é preciso indicar motivo ao validar.',
   'moderation.error.invalid': 'Esta decisão não é válida.',
   'moderation.error.denied': 'Não têm acesso a esta decisão.',
+
+  // P5.2 : verificação dos agentes culturais (ADR-015).
+  'actorVerification.title': 'Verificação dos agentes culturais',
+  'actorVerification.lead': 'Só a administração pode atribuir ou retirar o selo « verificado ».',
+  'actorVerification.loading': 'A carregar os agentes culturais.',
+  'actorVerification.empty': 'Não há agentes culturais elegíveis.',
+  'actorVerification.error.load':
+    'Não foi possível carregar a lista de agentes culturais. Tentem novamente.',
+  'actorVerification.badge': 'Verificado',
+  'actorVerification.status.label': 'Estado do selo',
+  'actorVerification.status.notVerified': 'Não verificado',
+  'actorVerification.action.verify': 'Verificar',
+  'actorVerification.action.revoke': 'Retirar o selo',
+  'actorVerification.reason.label': 'Motivo da retirada *',
+  'actorVerification.reason.hint': 'Obrigatório para retirar o selo. Máximo de 1 000 caracteres.',
+  'actorVerification.success.verify': 'Agente cultural verificado.',
+  'actorVerification.success.revoke': 'Selo retirado.',
+  'actorVerification.error.generic': 'Não foi possível registar a decisão. Tentem novamente.',
+  'actorVerification.error.reason': 'Indiquem um motivo para retirar o selo.',
+  'actorVerification.error.motifInterdit': 'Não é preciso indicar motivo ao verificar.',
+  'actorVerification.error.invalid': 'Esta decisão não é válida.',
+  'actorVerification.error.denied': 'Não têm acesso a esta decisão.',
+  'actorVerification.error.own': 'Não foi possível carregar o estado da vossa verificação.',
+  'actorVerification.own.title': 'A vossa verificação',
+  'actorVerification.own.none': 'Ainda não têm uma fiche de agente cultural.',
+  'actorVerification.own.unverified': 'A vossa fiche ainda não está verificada.',
+  'actorVerification.own.date': 'Verificada em {date}',
+  'actorVerification.date.label': 'Data da verificação',
 };
 
 export type Messages = typeof pt;

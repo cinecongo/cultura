@@ -17,12 +17,12 @@ import { ModerationSkeleton } from './moderation-skeleton';
  * (ADR-014 §4) ; l'erreur reste un état simple, sans détail technique ni journal.
  */
 export function ModerationPanel({ locale }: { readonly locale: Locale }) {
+  // Le marqueur `data-space-content="adminSpace"` est porté une seule fois par
+  // la page, autour de la file P5.1 et de la vérification P5.2 (ADR-015 §3).
   return (
-    <div data-space-content="adminSpace" className="mt-8">
-      <Suspense fallback={<ModerationSkeleton locale={locale} />}>
-        <ModerationQueueData locale={locale} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<ModerationSkeleton locale={locale} />}>
+      <ModerationQueueData locale={locale} />
+    </Suspense>
   );
 }
 

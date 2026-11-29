@@ -2271,6 +2271,14 @@ export type Database = {
         };
         Returns: string;
       };
+      set_actor_verified: {
+        Args: {
+          p_actor_id: string;
+          p_verified: boolean;
+          p_motif?: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;

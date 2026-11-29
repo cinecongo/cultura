@@ -22,6 +22,7 @@ export type RateLimitScope =
   | 'evenement'
   | 'mediaUpload'
   | 'moderation'
+  | 'actorVerification'
   | 'accountExport'
   | 'accountDelete';
 
