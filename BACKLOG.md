@@ -28,6 +28,8 @@
 | API publique pour partenaires | 2026-11-23 | Écosystème, mais support | Après 1.0 |
 | Widget « Hoje » intégrable | 2026-11-23 | Diffusion chez les partenaires | Après 1.0 |
 | Version PWA installable (hors Play Store) | 2026-11-23 | Alternative légère à l'APK | À évaluer |
+| Page « pourquoi publier sur Cultura » dédiée | 2026-11-29 | Le cahier §3.3 la cite comme exemple de support du rappel ; l'acceptation P4.6 est satisfaite par l'inscription, l'email et les écrans de publication. Nouvelle route + segments + gardes à cadrer | Hors P4.6 (arbitrage humain) |
+| Écrans mobiles d'inscription et de publication | 2026-11-29 | Le build mobile n'expose aujourd'hui que `signin`/`account` ; les 6 routes de publication sont web uniquement | Hors P4.6 (arbitrage humain) |
 
 ## Technique
 
