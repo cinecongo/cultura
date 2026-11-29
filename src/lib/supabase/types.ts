@@ -2239,6 +2239,15 @@ export type Database = {
         };
         Returns: string;
       };
+      create_signalement: {
+        Args: {
+          p_annonce_id: string | null;
+          p_event_id: string | null;
+          p_motif: string;
+          p_user_id: string | null;
+        };
+        Returns: string;
+      };
       cultura_actor_rpc_owner: { Args: Record<PropertyKey, never>; Returns: unknown };
       cultura_annonce_rate_limit: { Args: { p_uid?: string }; Returns: boolean };
       cultura_auth_rate_limit: {
@@ -2277,6 +2286,10 @@ export type Database = {
           p_verified: boolean;
           p_motif?: string;
         };
+        Returns: string;
+      };
+      traiter_signalement: {
+        Args: { p_signalement_id: string; p_motif: string };
         Returns: string;
       };
     };
