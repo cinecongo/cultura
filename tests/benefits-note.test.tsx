@@ -135,7 +135,7 @@ describe('BenefitsNote (P4.6) — rendu statique', () => {
 });
 
 describe('BenefitsNote (P4.6) — libellé 3 publication vs inscription', () => {
-  it('publication benefit3 parle d’un profil vérifié et diffère de l’inscription dans les 3 langues', () => {
+  it('publication benefit3 parle d’une page officielle, sans promettre le badge vérifié, et diffère de l’inscription dans les 3 langues', () => {
     const signup = {
       pt: t('pt', 'auth.signup.benefit3'),
       fr: t('fr', 'auth.signup.benefit3'),
@@ -147,14 +147,22 @@ describe('BenefitsNote (P4.6) — libellé 3 publication vs inscription', () => 
       en: t('en', 'actor.benefits.benefit3'),
     };
 
-    // PT: "A vossa fiche torna-se um perfil verificado, estruturado e profissional."
-    expect(publication.pt).toMatch(/perfil verificado/i);
-    // FR: "Votre fiche devient un profil vérifié, structuré et professionnel."
-    expect(publication.fr).toMatch(/profil vérifié/i);
-    // EN: "Your profile becomes verified, structured and professional."
-    expect(publication.en).toMatch(/\bverified\b/i);
+    // Arbitrage du 2026-11-29 : « vérifié » est un badge posé par l'admin
+    // (cahier §4.4 l.194, §7.4 l.325, glossaire l.35). La publication ne peut
+    // donc pas le promettre : elle annonce une page officielle structurée.
+    expect(publication.pt).toMatch(/página oficial/i);
+    expect(publication.fr).toMatch(/page officielle/i);
+    expect(publication.en).toMatch(/official page/i);
+    expect(publication.pt).toMatch(/estruturada e profissional/i);
+    expect(publication.fr).toMatch(/structurée et professionnelle/i);
+    expect(publication.en).toMatch(/structured and professional/i);
 
-    // L'inscription dit "géré par l'équipe Cultura" / "gerida pela equipa" / "managed by the Cultura team"
+    // Garde de non-régression : aucun « vérifié » automatique côté publication.
+    expect(publication.pt).not.toMatch(/verificado/i);
+    expect(publication.fr).not.toMatch(/vérifié/i);
+    expect(publication.en).not.toMatch(/\bverified\b/i);
+
+    // L'inscription conserve son libellé d'origine, non modifié en P4.6.
     expect(signup.pt).toMatch(/gerida pela equipa Cultura/i);
     expect(signup.fr).toMatch(/gérée par l'équipe Cultura/i);
     expect(signup.en).toMatch(/managed by the Cultura team/i);

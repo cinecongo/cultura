@@ -236,7 +236,7 @@ export const pt = {
   'actor.benefits.benefit2':
     'A vossa fiche aparece no Google quando o público procura o vosso nome.',
   'actor.benefits.benefit3':
-    'A vossa fiche torna-se um perfil verificado, estruturado e profissional.',
+    'A vossa fiche torna-se uma página oficial, estruturada e profissional na agenda.',
   'actor.benefits.benefit4':
     'O público descobre o vosso trabalho mesmo sem vos seguir nas redes sociais.',
 

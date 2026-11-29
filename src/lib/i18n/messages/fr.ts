@@ -236,7 +236,8 @@ export const fr = {
   'actor.benefits.benefit1':
     'Votre événement rejoint l’agenda national, aux côtés de tous les autres.',
   'actor.benefits.benefit2': 'Votre fiche apparaît sur Google quand le public cherche votre nom.',
-  'actor.benefits.benefit3': 'Votre fiche devient un profil vérifié, structuré et professionnel.',
+  'actor.benefits.benefit3':
+    'Votre fiche devient une page officielle, structurée et professionnelle dans l’agenda.',
   'actor.benefits.benefit4':
     'Le public découvre votre travail même sans vous suivre sur les réseaux sociaux.',
 

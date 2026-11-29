@@ -226,7 +226,8 @@ export const en = {
   'actor.benefits.title': 'Why publish on Cultura?',
   'actor.benefits.benefit1': 'Your event joins the national agenda, alongside all the others.',
   'actor.benefits.benefit2': 'Your profile appears on Google when people search for your name.',
-  'actor.benefits.benefit3': 'Your profile becomes verified, structured and professional.',
+  'actor.benefits.benefit3':
+    'Your profile becomes an official page in the agenda, structured and professional.',
   'actor.benefits.benefit4':
     'People discover your work even if they do not follow you on social media.',
 

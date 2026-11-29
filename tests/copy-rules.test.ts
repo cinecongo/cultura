@@ -42,6 +42,8 @@ const VISIBLE_ATTRIBUTES = new Set([
 ]);
 
 const HAS_LETTERS = /\p{L}{2,}/u;
+/** Seules les clés réellement définies dans le catalogue PT sont exemptées. */
+const I18N_KEYS = new Set<string>(Object.keys(pt));
 
 function parse(file: string): ts.SourceFile {
   return ts.createSourceFile(
@@ -60,7 +62,10 @@ const literalValue = (node: ts.Node): string | null => {
 
 /** Textes réellement visibles dans un composant, avec leur emplacement. */
 function visibleTexts(file: string): { where: string; text: string }[] {
-  const source = parse(file);
+  return visibleTextsIn(parse(file));
+}
+
+function visibleTextsIn(source: ts.SourceFile): { where: string; text: string }[] {
   const found: { where: string; text: string }[] = [];
 
   const visit = (node: ts.Node): void => {
@@ -97,16 +102,15 @@ function visibleTexts(file: string): { where: string; text: string }[] {
     }
 
     // `metadata = { title: '…', description: '…' }` : visible en SEO.
-    // Les clés i18n (`actor.benefits.title`) ont la forme d'identifiants pointés,
-    // jamais de texte lisible : on les ignore pour éviter les faux positifs.
+    // Une clé i18n connue (`actor.benefits.title`) n'est pas du texte lisible :
+    // on l'ignore, sans exempter les autres chaînes pointées inconnues.
     if (
       ts.isPropertyAssignment(node) &&
       ts.isIdentifier(node.name) &&
       (node.name.text === 'title' || node.name.text === 'description')
     ) {
       const text = literalValue(node.initializer)?.trim();
-      const looksLikeI18nKey = Boolean(text && /^[a-z][\w-]*(\.[a-z][\w-]*)+$/i.test(text));
-      if (text && HAS_LETTERS.test(text) && !looksLikeI18nKey) {
+      if (text && HAS_LETTERS.test(text) && !I18N_KEYS.has(text)) {
         found.push({ where: `metadata.${node.name.text}`, text });
       }
     }
@@ -160,29 +164,22 @@ describe('textes d’interface', () => {
     expect(violations, violations.join('\n')).toEqual([]);
   });
 
-  it('détecte réellement un texte en dur (le test précédent n’est pas vide)', () => {
+  it('détecte réellement un texte en dur et n’exempte que les clés i18n connues', () => {
     const source = ts.createSourceFile(
       join(ROOT, 'tests', '__fixture__.tsx'),
-      `export const metadata = { title: 'Accueil' };\n` +
+      `export const metadata = { title: 'Accueil', description: 'actor.benefits.title' };\n` +
+        `export const other = { title: 'inconnu.cle' };\n` +
         `export const X = () => <p aria-label={'Libellé'} title={\`Titre\`}>Bonjour {'monde'}</p>;`,
       ts.ScriptTarget.Latest,
       true,
       ts.ScriptKind.TSX,
     );
 
-    const found: string[] = [];
-    const visit = (node: ts.Node): void => {
-      if (ts.isJsxText(node) && HAS_LETTERS.test(node.text.trim())) found.push(node.text.trim());
-      if (ts.isJsxExpression(node) && node.expression) {
-        const text = literalValue(node.expression)?.trim();
-        if (text && HAS_LETTERS.test(text)) found.push(text);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-
-    expect(found).toHaveLength(4);
-    expect(found).toEqual(expect.arrayContaining(['Bonjour', 'monde', 'Libellé', 'Titre']));
+    const texts = visibleTextsIn(source).map((entry) => entry.text);
+    expect(texts).toEqual(
+      expect.arrayContaining(['Accueil', 'inconnu.cle', 'Bonjour', 'monde', 'Libellé', 'Titre']),
+    );
+    expect(texts).not.toContain('actor.benefits.title');
   });
 });
 
