@@ -326,6 +326,8 @@ export async function purgeAccountRateLimits(
     rateLimitKey('annonce', profile.id),
     rateLimitKey('evenement', profile.id),
     rateLimitKey('mediaUpload', profile.id),
+    rateLimitKey('signalementCreate', profile.id),
+    rateLimitKey('signalementTraitement', profile.id),
     dbKey('annonce'),
     dbKey('evenement'),
   ];

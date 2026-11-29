@@ -23,6 +23,8 @@ export type RateLimitScope =
   | 'mediaUpload'
   | 'moderation'
   | 'actorVerification'
+  | 'signalementCreate'
+  | 'signalementTraitement'
   | 'accountExport'
   | 'accountDelete';
 
