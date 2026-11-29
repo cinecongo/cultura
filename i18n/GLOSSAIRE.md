@@ -68,6 +68,7 @@
 | Partager | Partilhar | Share |
 | Partager sur WhatsApp | Partilhar no WhatsApp | Share on WhatsApp |
 | Signaler | Denunciar | Report |
+| Signalement | Denúncia | Report | P5.3 : titre de la file admin. |
 | Demander une correction ou un retrait | Pedir correção ou remoção | Request correction or removal |
 | Voir l'agenda | Ver agenda | View agenda |
 | Charger plus | Carregar mais | Load more |
