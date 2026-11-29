@@ -1,8 +1,8 @@
 # ADR-014 — File de modération P5.1
 
-- **Statut :** Proposé
+- **Statut :** Accepté
 - **Date :** 2026-11-29
-- **Décideurs :** validation humaine du 2026-11-29 (4 arbitrages) + revue `architect` à joindre
+- **Décideurs :** validation humaine du 2026-11-29 (4 arbitrages, puis acceptation explicite « Accepter — implémenter P5.1 ») + revue `architect` FAVORABLE (`ses_dd9523705ffexoU6QetAdtMI8s`)
 - **Concerne :** P5.1 (guide IA l.412), cahier §7.9
 - **Documents liés :** cahier v1.3 §7.9 l.373-383 et §4/§7 garde-fous ; guide IA l.412 ; `DESIGN.md` §9.6 l.446-465 ; ADR-003 §6, ADR-004, ADR-007, ADR-010 §4, ADR-011 §4 ; `QUESTIONS.md` T3/T6/T8 ; `PROGRESS.md` réserve R2
 
