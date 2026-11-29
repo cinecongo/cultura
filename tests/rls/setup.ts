@@ -97,6 +97,39 @@ export async function resetRlsSession(client: Client): Promise<void> {
   await client.query('reset role');
 }
 
+/**
+ * Nettoyage des lignes de journal créées par les tests (ADR-003 §6, ADR-014).
+ *
+ * Le trigger d'immutabilité n'a aucune exception de rôle en production : les
+ * fixtures de test passent donc par une fenêtre de break-glass locale à la
+ * transaction, sans modifier le schéma de façon permanente. Aucun role
+ * applicatif n'est impliqué et aucune ligne de journal utilisateur n'est
+ * supprimée : seules les données des UUID de test sont visées.
+ */
+export async function deleteModerationLogs(
+  client: Client,
+  contentIds: readonly string[],
+  adminIds: readonly string[],
+): Promise<void> {
+  if (contentIds.length === 0 && adminIds.length === 0) return;
+  await client.query('begin');
+  try {
+    await client.query(
+      'alter table public.moderation_log disable trigger moderation_log_immutable',
+    );
+    await client.query(
+      `delete from public.moderation_log
+        where content_id = any($1::uuid[]) or admin_id = any($2::uuid[])`,
+      [contentIds, adminIds],
+    );
+    await client.query('alter table public.moderation_log enable trigger moderation_log_immutable');
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  }
+}
+
 export async function closeRlsClient(client: Client): Promise<void> {
   await client.end();
 }

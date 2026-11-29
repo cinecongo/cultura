@@ -7,6 +7,7 @@ import {
   setAnonSession,
   resetRlsSession,
   closeRlsClient,
+  deleteModerationLogs,
 } from './setup';
 
 // Comptes de test, distincts du seed fictif (P2.4).
@@ -70,10 +71,7 @@ async function cleanupTestData(client: Client): Promise<void> {
      where user_id = any($1::uuid[]) or annonce_id = any($2::uuid[]) or event_id = any($3::uuid[])`,
     [TEST_UIDS, ANNONCES_TEST, EVENTS_TEST],
   );
-  await client.query(
-    `delete from public.moderation_log where admin_id = any($1::uuid[]) or id = $2::uuid`,
-    [TEST_UIDS, LOG_A],
-  );
+  await deleteModerationLogs(client, ANNONCES_TEST, TEST_UIDS);
   await client.query(`delete from public.revendications_fiches where user_id = any($1::uuid[])`, [
     TEST_UIDS,
   ]);
@@ -709,14 +707,14 @@ describe('RLS — matrice anonyme / membre / acteur A / acteur B / éditeur / ad
     );
     expect(insert.rowCount).toBe(1);
 
-    const update = await client.query(
-      `update public.moderation_log set raison = 'modifié' where id = $1`,
-      [LOG_A],
-    );
-    expect(update.rowCount).toBe(0);
-
-    const del = await client.query(`delete from public.moderation_log where id = $1`, [LOG_A]);
-    expect(del.rowCount).toBe(0);
+    // Depuis P5.1, UPDATE/DELETE sont retirés à `authenticated` : l'ACL refuse
+    // avec 42501 avant même l'évaluation des policies RLS.
+    await expect(
+      client.query(`update public.moderation_log set raison = 'modifié' where id = $1`, [LOG_A]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      client.query(`delete from public.moderation_log where id = $1`, [LOG_A]),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('auth_rate_limits : aucune lecture ni écriture pour anon et authenticated', async () => {

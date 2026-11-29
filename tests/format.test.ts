@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDate,
   formatDateRange,
+  formatDateTime,
   formatHour,
   formatKz,
   formatNumber,
@@ -34,6 +35,22 @@ describe('formatDate', () => {
     const summer = new Date(Date.UTC(2026, 6, 15, 23, 30, 0));
     expect(formatDate('en', winter)).toBe('16 January 2026');
     expect(formatDate('en', summer)).toBe('16 July 2026');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('compose une date et une heure de Luanda dans chaque langue', () => {
+    for (const locale of ['pt', 'fr', 'en'] as const) {
+      const formatted = formatDateTime(locale, EVENING);
+      expect(formatted).toContain('2026');
+      expect(formatted).toContain(formatTime(locale, EVENING));
+    }
+  });
+
+  it('ne dépend pas du fuseau de la machine', () => {
+    const late = formatDateTime('en', new Date(Date.UTC(2026, 10, 24, 23, 30, 0)));
+    expect(late).toContain('25 November 2026');
+    expect(late).toContain('0:30');
   });
 });
 
