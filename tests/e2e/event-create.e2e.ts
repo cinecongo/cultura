@@ -203,6 +203,22 @@ test('formulaire en trois langues, doublon averti, dérivation en base et limite
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       t(locale, 'eventCreate.create.title'),
     );
+    await expect(
+      page.getByRole('heading', { level: 2, name: t(locale, 'actor.benefits.title') }),
+    ).toBeVisible();
+    // P4.6 : preuve visuelle de l'encart à 360 px et sur desktop (guide §10.1).
+    if (locale === 'pt') {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.screenshot({
+        path: join(process.cwd(), 'test-results', 'p4-6-event-pt-360.png'),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.screenshot({
+        path: join(process.cwd(), 'test-results', 'p4-6-event-pt-desktop.png'),
+        fullPage: true,
+      });
+    }
     await expect(page.getByLabel(t(locale, 'eventCreate.field.titre'))).toBeVisible();
     await expect(page.getByLabel(t(locale, 'eventCreate.field.langue'))).toHaveValue(locale);
     await expect(page.getByText('Telma Lee')).toBeVisible();

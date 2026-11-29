@@ -97,13 +97,16 @@ function visibleTexts(file: string): { where: string; text: string }[] {
     }
 
     // `metadata = { title: '…', description: '…' }` : visible en SEO.
+    // Les clés i18n (`actor.benefits.title`) ont la forme d'identifiants pointés,
+    // jamais de texte lisible : on les ignore pour éviter les faux positifs.
     if (
       ts.isPropertyAssignment(node) &&
       ts.isIdentifier(node.name) &&
       (node.name.text === 'title' || node.name.text === 'description')
     ) {
       const text = literalValue(node.initializer)?.trim();
-      if (text && HAS_LETTERS.test(text)) {
+      const looksLikeI18nKey = Boolean(text && /^[a-z][\w-]*(\.[a-z][\w-]*)+$/i.test(text));
+      if (text && HAS_LETTERS.test(text) && !looksLikeI18nKey) {
         found.push({ where: `metadata.${node.name.text}`, text });
       }
     }
